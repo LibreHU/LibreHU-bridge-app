@@ -26,28 +26,18 @@ android {
     defaultConfig {
         applicationId = "org.librehu.bridge"
         // Phones: Android 8 and later.
-        minSdk = 26
+        minSdk = 28
         targetSdk = 35
         versionCode = git("rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
         versionName = (git("describe", "--tags", "--always", "--dirty", "--exclude", "latest-*", "--exclude", "build-*") ?: "dev") + "-" + branchName()
         // Edition (branch) of this build: its rolling release latest-<branch> holds the newer versions (AppUpdate).
         buildConfigField("String", "BRANCH", "\"${branchName()}\"")
     }
-    // One signing key for every LibreHU app, so that updates install over each other: LIBREHU_KEYSTORE* from the CI
-    // secrets when set, else keystore/librehu.jks of the repository (public, like Android's debug key).
-    signingConfigs {
-        create("librehu") {
-            storeFile = System.getenv("LIBREHU_KEYSTORE")?.let { file(it) } ?: rootProject.file("keystore/librehu.jks")
-            storePassword = System.getenv("LIBREHU_KEYSTORE_PASSWORD") ?: "librehu"
-            keyAlias = System.getenv("LIBREHU_KEY_ALIAS") ?: "librehu"
-            keyPassword = System.getenv("LIBREHU_KEY_PASSWORD") ?: "librehu"
-        }
-    }
+    // No signing key here: the CI signs the release APK with the LibreHU apps key 2026
+    // (tools/ci/sign_apps_key_2026.sh, APK Signature Scheme v3). Debug builds use the Android debug key.
 
     buildTypes {
-        getByName("debug") { signingConfig = signingConfigs.getByName("librehu") }
         getByName("release") {
-            signingConfig = signingConfigs.getByName("librehu")
             // Optimised by R8 (code and resources shrunk, without renaming: proguard-rules.pro).
             isMinifyEnabled = true
             isShrinkResources = true
