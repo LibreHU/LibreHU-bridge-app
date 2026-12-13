@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Korean translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">이 휴대전화에서 LibreHU 헤드 유닛과 앱을 설정하고, 배터리와 OBD 값을 여기와 Android Auto에서 확인하세요.</string>
     <string name="pair_qr">QR 코드</string>
     <string name="pair_bt">Bluetooth</string>

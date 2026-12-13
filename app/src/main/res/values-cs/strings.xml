@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Czech translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Nastavujte z tohoto telefonu autorádio LibreHU a jeho aplikace a sledujte baterii a hodnoty OBD, tady i v Android Auto.</string>
     <string name="pair_qr">QR kód</string>
     <string name="pair_bt">Bluetooth</string>

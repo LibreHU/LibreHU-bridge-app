@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Spanish translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Ajusta desde este teléfono el autorradio LibreHU y sus apps, y consulta la batería y los valores OBD, aquí y en Android Auto.</string>
     <string name="pair_qr">Código QR</string>
     <string name="pair_bt">Bluetooth</string>

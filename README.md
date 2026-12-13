@@ -1,5 +1,8 @@
 # LibreHU (appli téléphone)
 
+Installée, elle s'appelle **LHU Bridge** sur le téléphone (Android et iOS), pour ne pas la confondre avec les
+applis de l'autoradio.
+
 Appli **téléphone** de LibreHU : règle l'autoradio, les applis LibreHU et Android depuis le téléphone, montre la
 batterie, l'OBD, les températures et le GPS, lance les applis de l'autoradio, le redémarre (normal, recovery,
 fastboot), récupère ses journaux, envoie et reçoit des fichiers, et met batterie et OBD dans **Android Auto**

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Dutch translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Stel de LibreHU-autoradio en zijn apps in vanaf deze telefoon, en bekijk de accu en de OBD-waarden, hier en in Android Auto.</string>
     <string name="pair_qr">QR-code</string>
     <string name="pair_bt">Bluetooth</string>

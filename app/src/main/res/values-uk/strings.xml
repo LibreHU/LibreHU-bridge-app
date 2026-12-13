@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Ukrainian translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Налаштовуйте з цього телефона магнітолу LibreHU та її застосунки, дивіться акумулятор і значення OBD — тут і в Android Auto.</string>
     <string name="pair_qr">QR-код</string>
     <string name="pair_bt">Bluetooth</string>

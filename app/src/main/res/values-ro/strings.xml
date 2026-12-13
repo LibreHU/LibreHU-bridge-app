@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Romanian translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Setează de pe acest telefon unitatea multimedia LibreHU și aplicațiile ei, și vezi bateria și valorile OBD, aici și în Android Auto.</string>
     <string name="pair_qr">Cod QR</string>
     <string name="pair_bt">Bluetooth</string>

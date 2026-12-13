@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Hindi translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">इस फ़ोन से LibreHU हेड यूनिट और उसके ऐप सेट करें, और बैटरी व OBD मान यहाँ और Android Auto में देखें।</string>
     <string name="pair_qr">QR कोड</string>
     <string name="pair_bt">Bluetooth</string>

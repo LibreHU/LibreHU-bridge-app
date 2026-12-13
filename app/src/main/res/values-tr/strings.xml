@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Turkish translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">LibreHU multimedya ünitesini ve uygulamalarını bu telefondan ayarlayın; aküyü ve OBD değerlerini burada ve Android Auto\'da görün.</string>
     <string name="pair_qr">QR kodu</string>
     <string name="pair_bt">Bluetooth</string>

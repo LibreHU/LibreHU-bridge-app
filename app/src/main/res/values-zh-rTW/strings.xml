@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Chinese (Traditional) translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">在這支手機上設定 LibreHU 車機及其應用程式，並查看電瓶和 OBD 數值，在這裡和 Android Auto 中都能查看。</string>
     <string name="pair_qr">QR 圖碼</string>
     <string name="pair_bt">藍牙</string>

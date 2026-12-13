@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Set the LibreHU head unit and its apps from this phone, and see the battery and OBD values, here and in Android Auto.</string>
     <string name="pair_qr">QR code</string>
     <string name="pair_bt">Bluetooth</string>

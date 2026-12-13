@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Indonesian translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Atur head unit LibreHU dan aplikasinya dari ponsel ini, serta lihat aki dan nilai OBD, di sini dan di Android Auto.</string>
     <string name="pair_qr">Kode QR</string>
     <string name="pair_bt">Bluetooth</string>

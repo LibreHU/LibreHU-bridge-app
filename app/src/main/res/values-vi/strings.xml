@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Vietnamese translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LibreHU</string>
+    <string name="app_name">LHU Bridge</string>
     <string name="home_hint">Cài đặt màn hình ô tô LibreHU và các ứng dụng của nó từ điện thoại này, xem ắc quy và giá trị OBD, tại đây và trong Android Auto.</string>
     <string name="pair_qr">Mã QR</string>
     <string name="pair_bt">Bluetooth</string>
