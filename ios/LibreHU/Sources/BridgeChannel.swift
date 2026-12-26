@@ -188,7 +188,7 @@ final class BridgeChannel {
         let serverNonce = try BridgeCrypto.unb64(try str("n"))
         let serverStatic = try BridgeCrypto.unb64(try str("s"))
         let fp = BridgeCrypto.fingerprint(serverStatic)
-        if let pinned, pinned != fp { throw BridgeError(String(localized: "error_not_paired_unit")) }
+        if let pinned, pinned != fp { throw BridgeError("this is not the paired head unit") }
         let th = BridgeCrypto.sha256(Data(BridgeCrypto.label.utf8), eph.publicKey.derRepresentation, nonce, serverEph, serverNonce, serverStatic)
         let staticKey = try P256.Signing.PublicKey(derRepresentation: serverStatic)
         let sig = try P256.Signing.ECDSASignature(derRepresentation: try BridgeCrypto.unb64(try str("sig")))

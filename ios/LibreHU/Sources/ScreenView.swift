@@ -199,7 +199,7 @@ final class ScreenSession: ObservableObject {
                 guard w > 0, h > 0 else { throw BridgeError("screen size") }
                 if running { size = CGSize(width: w, height: h) }
             } catch {
-                if running { ended(error.localizedDescription) }
+                if running { ended(error.shown) }
             }
         }
     }
@@ -235,7 +235,7 @@ final class ScreenSession: ObservableObject {
     private func ended(_ why: String?) {
         running = false
         clear()
-        error = (why?.isEmpty == false) ? why : String(localized: "screen_ended")
+        error = why.flatMap { $0.isEmpty ? nil : LinkError.text($0) } ?? String(localized: "screen_ended")
     }
 
     private func clear() {

@@ -18,6 +18,7 @@ extension Dictionary where Key == String, Value == Any {
 /// One head unit: connected on opening, then five tabs as on Android.
 struct UnitView: View {
     let unit: HeadUnit
+    @Environment(\.scenePhase) private var phase
     @StateObject private var client = BridgeClient.shared
     @State private var tab = 0
 
@@ -33,6 +34,10 @@ struct UnitView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top) { LinkBanner(unit: unit) }
         .task { _ = await client.connect(unit) }
+        .onChange(of: phase) { p in
+            // iOS cuts the link of an app left in the background: connected again when it is back.
+            if p == .active, case .failed = client.state { Task { _ = await client.connect(unit) } }
+        }
     }
 }
 
@@ -88,10 +93,13 @@ struct DashboardView: View {
                 if client.info.bridge < 2, case .connected = client.state { Text("update_service").font(.footnote).foregroundStyle(.secondary) }
             }.padding()
         }
-        .task {
+        // Asked once the head unit has said what it offers, and again after each new connection.
+        .task(id: client.info.has("gps")) {
             if client.info.has("gps") { _ = try? await client.call("gps.watch", ["on": true]) }
         }
-        .onDisappear { Task { _ = try? await client.call("gps.watch", ["on": false]) } }
+        .onDisappear {
+            if client.info.has("gps") { Task { _ = try? await client.call("gps.watch", ["on": false]) } }
+        }
     }
 
     private var battery: some View {
@@ -124,8 +132,8 @@ struct DashboardView: View {
             g["accuracyM"] != nil ? "±\(g.i("accuracyM")) m" : nil,
             g["speedKmh"] != nil ? "\(g.i("speedKmh")) km/h" : nil,
             g["altitudeM"] != nil ? "\(g.i("altitudeM")) m" : nil,
-            g["firstFixMs"] != nil ? String(format: "TTFF %.1f s", Double(g.i("firstFixMs")) / 1000) : nil,
-            used > 0 ? "\(g.i("cn0")) dB-Hz" : nil,
+            g["firstFixMs"] != nil ? String(format: String(localized: "gps_ttff"), Double(g.i("firstFixMs")) / 1000) : nil,
+            used > 0 ? String(format: String(localized: "gps_cn0"), g.i("cn0")) : nil,
         ].compactMap { $0 }
         return Card {
             VStack(alignment: .leading, spacing: 12) {
@@ -166,6 +174,10 @@ struct DashboardView: View {
         func colour(_ t: Double) -> Color { t >= 80 ? .red : t >= 60 ? searching : fixed }
         let mhz = (s["cpuMhz"] as? [NSNumber] ?? []).map(\.intValue).filter { $0 > 0 }
         let up = s.i("uptimeS")
+        var details: [String] = []
+        if let top = mhz.max() { details.append(String(format: String(localized: "system_cpu"), mhz.count, top)) }
+        if let l = (s["load"] as? [NSNumber])?.first { details.append(String(format: String(localized: "system_load"), l.doubleValue)) }
+        if up > 0 { details.append(String(format: String(localized: "system_uptime"), up / 3600, up % 3600 / 60)) }
         return Card {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
@@ -177,9 +189,9 @@ struct DashboardView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack { ForEach(temps.indices, id: \.self) { i in Text(String(format: "%@ %.0f °C", temps[i].0, temps[i].1)).font(.caption).padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(Color.secondary.opacity(0.15))).foregroundStyle(colour(temps[i].1)) } }
                 }
-                Text([mhz.isEmpty ? nil : "\(mhz.count) × \(mhz.max()!) MHz", (s["load"] as? [NSNumber])?.first.map { String(format: "load %.2f", $0.doubleValue) }, String(format: "%d h %02d", up / 3600, up % 3600 / 60)].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                 Usage(label: String(localized: "system_memory"), used: s.d("memTotal").map { $0 - (s.d("memFree") ?? 0) } ?? 0, total: s.d("memTotal") ?? 0)
-                if let d = s.o("data") { Usage(label: "/data", used: (d.d("total") ?? 0) - (d.d("free") ?? 0), total: d.d("total") ?? 0) }
+                if let d = s.o("data") { Usage(label: String(localized: "system_data"), used: (d.d("total") ?? 0) - (d.d("free") ?? 0), total: d.d("total") ?? 0) }
                 if let d = s.o("sdcard") { Usage(label: String(localized: "system_sdcard"), used: (d.d("total") ?? 0) - (d.d("free") ?? 0), total: d.d("total") ?? 0) }
             }
         }
@@ -189,23 +201,25 @@ struct DashboardView: View {
         Card {
             VStack(spacing: 14) {
                 HStack(spacing: 28) {
-                    keyButton("PREVIOUS", "backward.fill", 22)
-                    keyButton("PLAY_PAUSE", "playpause.fill", 30)
-                    keyButton("NEXT", "forward.fill", 22)
+                    keyButton("PREVIOUS", "backward.fill", 22, "media_previous")
+                    keyButton("PLAY_PAUSE", "playpause.fill", 30, "media_play")
+                    keyButton("NEXT", "forward.fill", 22, "media_next")
                 }
                 HStack(spacing: 28) {
-                    keyButton("VOLUME_DOWN", "speaker.minus.fill", 18)
-                    keyButton("MUTE", "speaker.slash.fill", 18)
-                    keyButton("VOLUME_UP", "speaker.plus.fill", 18)
+                    keyButton("VOLUME_DOWN", "speaker.minus.fill", 18, "volume_down")
+                    keyButton("MUTE", "speaker.slash.fill", 18, "volume_mute")
+                    keyButton("VOLUME_UP", "speaker.plus.fill", 18, "volume_up")
                 }
             }.frame(maxWidth: .infinity)
         }
     }
 
-    private func keyButton(_ action: String, _ icon: String, _ size: CGFloat) -> some View {
-        Button { Task { _ = try? await client.call("key", ["action": action]) } } label: {
-            Image(systemName: icon).font(.system(size: size)).frame(width: size * 2.4, height: size * 2.4).background(Circle().fill(Color.accentColor.opacity(0.18)))
+    private func keyButton(_ action: String, _ icon: String, _ size: CGFloat, _ label: LocalizedStringKey) -> some View {
+        let side = max(size * 2.4, 44)
+        return Button { Task { _ = try? await client.call("key", ["action": action]) } } label: {
+            Image(systemName: icon).font(.system(size: size)).frame(width: side, height: side).background(Circle().fill(Color.accentColor.opacity(0.18)))
         }
+        .accessibilityLabel(Text(label))
     }
 }
 
@@ -251,6 +265,9 @@ struct SettingsTabView: View {
     @State private var pages: [[String: Any]] = []
     @State private var query = ""
     @State private var index: [(page: [String: Any], label: String, hint: String)]?
+    @State private var indexing = false
+    @State private var error: String?
+    @State private var reload = 0
 
     var body: some View {
         List {
@@ -267,6 +284,10 @@ struct SettingsTabView: View {
                 } else {
                     HStack { ProgressView(); Text("settings_indexing") }
                 }
+            } else if let error {
+                ErrorRow(message: error) { reload += 1 }
+            } else if pages.isEmpty && client.online {
+                ProgressView()
             } else {
                 let groups = Dictionary(grouping: pages.indices, by: { Labels.app(pages[$0].s("id")) })
                 ForEach(groups.keys.sorted { a, b in a == "LibreHU-service" || (b != "LibreHU-service" && a < b) }, id: \.self) { app in
@@ -281,18 +302,26 @@ struct SettingsTabView: View {
             }
         }
         .searchable(text: $query, prompt: Text("settings_search"))
-        .task(id: client.state) {
-            if case .connected = client.state, let a = try? await client.call("pages") as? [[String: Any]] { pages = a }
+        .task(id: "\(client.online)#\(reload)") {
+            guard client.online else { return }
+            error = nil
+            do {
+                guard let a = try await client.call("pages") as? [[String: Any]] else { throw BridgeError("failed") }
+                pages = a
+            } catch { self.error = error.shown }
         }
-        .task(id: query.isEmpty) {
-            guard !query.isEmpty, index == nil, !pages.isEmpty else { return }
+        .task(id: "\(query.isEmpty)#\(pages.count)#\(client.online)") {
+            guard !query.isEmpty, index == nil, !indexing, !pages.isEmpty, client.online else { return }
+            indexing = true
+            defer { indexing = false }
             var all: [(page: [String: Any], label: String, hint: String)] = []
             for p in pages {
                 if let o = try? await client.call("page", ["id": p.s("id")], timeout: 30) as? [String: Any] {
                     for it in o.a("items") where it.s("type") != "section" { all.append((p, it.s("label"), it.s("hint"))) }
                 }
             }
-            index = all
+            // The link lost on the way: read again when it is back, rather than a search that misses pages.
+            if client.online { index = all }
         }
     }
 }
@@ -303,6 +332,7 @@ struct PageView: View {
     let title: String
     @StateObject private var client = BridgeClient.shared
     @State private var items: [[String: Any]] = []
+    @State private var loaded = false
     @State private var error: String?
     @State private var revision = 0
 
@@ -314,8 +344,8 @@ struct PageView: View {
             }
         }.filter { !$0.1.isEmpty }
         List {
-            if let error { Text(error).foregroundStyle(.red) }
-            if items.isEmpty && error == nil { ProgressView() }
+            if let error { ErrorRow(message: error) { revision += 1 } }
+            if !loaded && error == nil { ProgressView() }
             ForEach(groups.indices, id: \.self) { g in
                 Section(groups[g].0) {
                     ForEach(groups[g].1.indices, id: \.self) { i in ItemView(item: groups[g].1[i], send: send) }
@@ -325,10 +355,11 @@ struct PageView: View {
         .navigationTitle(title)
         .task(id: revision) {
             do {
-                let o = try await client.call("page", ["id": id], timeout: 30) as? [String: Any]
-                items = o?.a("items") ?? []
+                guard let o = try await client.call("page", ["id": id], timeout: 30) as? [String: Any] else { throw BridgeError("failed") }
+                items = o.a("items")
+                loaded = true
                 error = nil
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.shown }
         }
     }
 
@@ -339,7 +370,7 @@ struct PageView: View {
             do {
                 _ = try await client.call(method, p)
                 revision += 1
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.shown }
         }
     }
 }

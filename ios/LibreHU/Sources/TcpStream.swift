@@ -50,8 +50,8 @@ final class TcpStream: ByteStream {
     func read(_ n: Int) async throws -> Data {
         try await withCheckedThrowingContinuation { cont in
             connection.receive(minimumIncompleteLength: n, maximumLength: n) { data, _, complete, error in
-                if let error { cont.resume(throwing: error); return }
                 if let data, data.count == n { cont.resume(returning: data); return }
+                if let error { cont.resume(throwing: error); return }
                 cont.resume(throwing: BridgeError(complete ? "closed" : "short read"))
             }
         }

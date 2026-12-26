@@ -103,7 +103,7 @@ struct HomeView: View {
                             let u = try await client.pair(code)
                             path = [u]
                         } catch {
-                            self.error = String(format: String(localized: "pair_failed"), error.localizedDescription)
+                            self.error = String(format: String(localized: "pair_failed"), error.shown)
                         }
                         busy = false
                     }
@@ -112,7 +112,7 @@ struct HomeView: View {
             }
             .confirmationDialog(Text(String(format: String(localized: "forget_title"), forget?.name ?? "")), isPresented: Binding(get: { forget != nil }, set: { if !$0 { forget = nil } }), titleVisibility: .visible) {
                 Button("forget", role: .destructive) {
-                    if let f = forget { units.remove(f.fingerprint) }
+                    if let f = forget { Task { await client.forget(f) } }
                     forget = nil
                 }
             } message: { Text("forget_text") }
@@ -151,7 +151,10 @@ struct QRScannerView: UIViewControllerRepresentable {
         override func viewDidLoad() {
             super.viewDidLoad()
             view.backgroundColor = .black
-            guard let device = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else { return }
+            guard let device = AVCaptureDevice.default(for: .video), let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
+                noCamera()
+                return
+            }
             session.addInput(input)
             let output = AVCaptureMetadataOutput()
             guard session.canAddOutput(output) else { return }
@@ -171,6 +174,18 @@ struct QRScannerView: UIViewControllerRepresentable {
             hint.autoresizingMask = [.flexibleWidth]
             view.addSubview(hint)
             DispatchQueue.global(qos: .userInitiated).async { self.session.startRunning() }
+        }
+
+        /// The camera refused earlier in the iPhone's settings: said, rather than a black screen.
+        private func noCamera() {
+            let l = UILabel(frame: view.bounds.insetBy(dx: 24, dy: 24))
+            l.text = String(localized: "scan_no_camera")
+            l.textColor = .white
+            l.textAlignment = .center
+            l.numberOfLines = 0
+            l.font = .preferredFont(forTextStyle: .headline)
+            l.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            view.addSubview(l)
         }
 
         override func viewDidLayoutSubviews() {

@@ -35,8 +35,8 @@ enum Labels {
         if t.contains("cpu") || t.contains("soc") { return "CPU" }
         if t.contains("gpu") { return "GPU" }
         if t.contains("pmic") { return "PMIC" }
-        if t.contains("bat") { return "Batt." }
-        if t.contains("board") || t.contains("pcb") { return "Board" }
+        if t.contains("bat") { return String(localized: "battery") }
+        if t.contains("board") || t.contains("pcb") { return String(localized: "temp_board") }
         return type.replacingOccurrences(of: "mtkts", with: "")
     }
 
@@ -107,6 +107,9 @@ struct AppsView: View {
     @State private var query = ""
     @State private var system = false
     @State private var message: String?
+    @State private var error: String?
+    @State private var loaded = false
+    @State private var reload = 0
     @State private var choice: (pkg: String, label: String)?
     @State private var screen = false
 
@@ -117,11 +120,12 @@ struct AppsView: View {
             do {
                 _ = try await client.call("launch", ["pkg": pkg])
                 if here { screen = true } else { message = String(format: String(localized: "apps_started"), label) }
-            } catch { message = error.localizedDescription }
+            } catch { message = error.shown }
         }
     }
 
     var body: some View {
+        let shown = apps.filter { (system || !$0.system) && (query.isEmpty || $0.label.localizedCaseInsensitiveContains(query)) }
         ScrollView {
             if canShare {
                 VStack(alignment: .leading, spacing: 6) {
@@ -132,9 +136,15 @@ struct AppsView: View {
                 }.padding(.horizontal)
             }
             Toggle("apps_system", isOn: $system).padding(.horizontal)
-            if apps.isEmpty { ProgressView().padding() }
+            if let error {
+                ErrorRow(message: error) { reload += 1 }.padding()
+            } else if !loaded {
+                ProgressView().padding()
+            } else if shown.isEmpty {
+                Text(query.isEmpty ? String(localized: "apps_none") : String(format: String(localized: "settings_nothing"), query)).foregroundStyle(.secondary).padding()
+            }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 84))], spacing: 16) {
-                ForEach(apps.filter { (system || !$0.system) && (query.isEmpty || $0.label.localizedCaseInsensitiveContains(query)) }, id: \.pkg) { a in
+                ForEach(shown, id: \.pkg) { a in
                     Button {
                         if canShare { choice = (a.pkg, a.label) } else { launch(a.pkg, a.label, here: false) }
                     } label: {
@@ -156,8 +166,18 @@ struct AppsView: View {
             Button("cancel", role: .cancel) {}
         }
         .fullScreenCover(isPresented: $screen) { ScreenView() }
-        .task {
-            guard apps.isEmpty, let a = try? await client.call("apps", timeout: 60) as? [[String: Any]] else { return }
+        .task(id: "\(client.online)#\(reload)") {
+            guard !loaded, client.online else { return }
+            error = nil
+            let a: [[String: Any]]
+            do {
+                guard let r = try await client.call("apps", timeout: 60) as? [[String: Any]] else { throw BridgeError("failed") }
+                a = r
+            } catch {
+                self.error = error.shown
+                return
+            }
+            loaded = true
             apps = a.map { o in (o.s("pkg"), o.s("label"), o.b("system"), (try? BridgeCrypto.unb64(o.s("icon").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_"))).flatMap(UIImage.init(data:))) }
         }
     }
@@ -173,6 +193,8 @@ struct FilesView: View {
     @State private var path = "/sdcard"
     @State private var entries: [[String: Any]]?
     @State private var error: String?
+    /// What went wrong with a change or a copy: the folder stays shown.
+    @State private var failure: String?
     @State private var progress: (String, Double)?
     @State private var exportFile: TempFile?
     @State private var importing = false
@@ -180,11 +202,32 @@ struct FilesView: View {
     @State private var newName = ""
     @State private var newFolder = false
     @State private var deleting: [String: Any]?
+    /// A file of the iPhone whose name is already used in this folder.
+    @State private var clash: TempFile?
     @State private var reload = 0
+
+    private var names: [String] { (entries ?? []).map { $0.s("name") } }
+
+    /// A name typed by the person as a file name, or nothing when it is not one.
+    private var typed: String? {
+        let n = newName.replacingOccurrences(of: "/", with: "_").trimmingCharacters(in: .whitespacesAndNewlines)
+        return n.isEmpty || n == "." || n == ".." ? nil : n
+    }
+
+    /// One change on the head unit, then the folder read again; the error shown when it did not work.
+    private func change(_ method: String, _ params: [String: Any], timeout: TimeInterval = 30) {
+        Task {
+            do {
+                _ = try await client.call(method, params, timeout: timeout)
+                reload += 1
+            } catch { failure = error.shown }
+        }
+    }
 
     private func child(_ n: String) -> String { path == "/" ? "/\(n)" : "\(path)/\(n)" }
 
-    var body: some View {
+    /// The folder shown; apart from its dialogs, which the compiler checks more quickly on their own.
+    private var folder: some View {
         List {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack {
@@ -203,12 +246,13 @@ struct FilesView: View {
             if let progress {
                 VStack(alignment: .leading) { Text(progress.0).font(.caption); ProgressView(value: progress.1) }
             }
-            if let error { Text(error).foregroundStyle(.red) }
+            if let error { ErrorRow(message: error) { reload += 1 } }
             if entries == nil && error == nil { ProgressView() }
+            if entries?.isEmpty == true { Text("files_empty").foregroundStyle(.secondary) }
             ForEach((entries ?? []).indices, id: \.self) { i in
                 let f = entries![i]
                 Button {
-                    if f.b("dir") { path = child(f.s("name")) } else { download(f) }
+                    if f.b("dir") { path = child(f.s("name")) } else if progress == nil { download(f) }
                 } label: {
                     HStack {
                         Image(systemName: f.b("dir") ? "folder.fill" : "doc").foregroundStyle(f.b("dir") ? Color.accentColor : .secondary)
@@ -231,85 +275,89 @@ struct FilesView: View {
                 Button { newName = ""; newFolder = true } label: { Label("files_new_folder", systemImage: "folder.badge.plus") }
             }
         }
-        .task {
-            if let a = try? await client.call("fs.roots") as? [[String: Any]] { roots = a.map { ($0.s("path"), $0.s("kind")) } }
+        .task(id: "\(client.online)#\(reload)") {
+            if client.online, let a = try? await client.call("fs.roots") as? [[String: Any]] { roots = a.map { ($0.s("path"), $0.s("kind")) } }
         }
-        .task(id: "\(path)#\(reload)") {
+        .task(id: "\(path)#\(reload)#\(client.online)") {
+            let asked = path
             entries = nil
             error = nil
-            do { entries = try await client.call("fs.list", ["path": path], timeout: 30) as? [[String: Any]] ?? [] } catch { self.error = error.localizedDescription }
+            guard client.online else { error = LinkError.text("closed"); return }
+            do {
+                guard let a = try await client.call("fs.list", ["path": asked], timeout: 30) as? [[String: Any]] else { throw BridgeError("failed") }
+                // Another folder opened meanwhile: its own answer comes.
+                if asked == path { entries = a }
+            } catch { if asked == path { self.error = error.shown } }
+        }
+    }
+
+    var body: some View {
+        folder
+        .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) { Button("ok") {} }
+        .confirmationDialog(String(format: String(localized: "files_exists"), clash?.url.lastPathComponent ?? ""), isPresented: Binding(get: { clash != nil }, set: { if !$0 { clash = nil } }), titleVisibility: .visible) {
+            if let c = clash {
+                Button("files_keep_both") { upload(c.url, as: Copies.freeName(c.url.lastPathComponent, names)) }
+                Button("files_replace", role: .destructive) { upload(c.url, as: c.url.lastPathComponent) }
+            }
+            Button("cancel", role: .cancel) {}
         }
         .sheet(item: $exportFile) { f in ShareSheet(url: f.url) }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
-            if case let .success(url) = result { upload(url) }
+            switch result {
+            case let .success(url):
+                let name = url.lastPathComponent
+                if names.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { clash = TempFile(url: url) } else { upload(url, as: name) }
+            case let .failure(e):
+                failure = e.localizedDescription
+            }
         }
         .alert("files_rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("", text: $newName)
             Button("ok") {
-                if let f = renaming { Task { _ = try? await client.call("fs.rename", ["from": child(f.s("name")), "to": child(newName.replacingOccurrences(of: "/", with: "_"))]); reload += 1 } }
+                if let f = renaming, let n = typed, n != f.s("name") {
+                    if names.contains(n) { failure = String(localized: "files_taken") } else { change("fs.rename", ["from": child(f.s("name")), "to": child(n)]) }
+                }
                 renaming = nil
             }
             Button("cancel", role: .cancel) { renaming = nil }
         }
         .alert("files_new_folder", isPresented: $newFolder) {
             TextField("", text: $newName)
-            Button("ok") { Task { _ = try? await client.call("fs.mkdir", ["path": child(newName.replacingOccurrences(of: "/", with: "_"))]); reload += 1 } }
+            Button("ok") {
+                if let n = typed {
+                    if names.contains(n) { failure = String(localized: "files_taken") } else { change("fs.mkdir", ["path": child(n)]) }
+                }
+            }
             Button("cancel", role: .cancel) {}
         }
         .confirmationDialog(String(format: String(localized: "files_delete_title"), deleting?.s("name") ?? ""), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
             Button("files_delete", role: .destructive) {
-                if let f = deleting { Task { _ = try? await client.call("fs.delete", ["path": child(f.s("name"))], timeout: 120); reload += 1 } }
+                if let f = deleting { change("fs.delete", ["path": child(f.s("name"))], timeout: 120) }
                 deleting = nil
             }
-        }
+        } message: { Text(LocalizedStringKey(deleting?.b("dir") == true ? "files_delete_dir" : "files_delete_file")) }
     }
 
     private func download(_ f: [String: Any]) {
         let name = f.s("name")
-        let remote = child(name)
-        progress = (String(format: String(localized: "files_receiving"), name), 0)
+        let title = String(format: String(localized: "files_receiving"), name)
+        progress = (title, 0)
         Task {
             do {
-                let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
-                FileManager.default.createFile(atPath: url.path, contents: nil)
-                let h = try FileHandle(forWritingTo: url)
-                defer { try? h.close() }
-                var offset = 0
-                while true {
-                    guard let r = try await client.call("fs.read", ["path": remote, "offset": offset, "length": 512 * 1024], timeout: 60) as? [String: Any] else { break }
-                    let data = Data(base64Encoded: r.s("data")) ?? Data()
-                    try h.write(contentsOf: data)
-                    offset += data.count
-                    let size = max(1, r.i("size"))
-                    progress = (progress?.0 ?? "", Double(offset) / Double(size))
-                    if r.b("eof") || data.isEmpty { break }
-                }
-                exportFile = TempFile(url: url)
-            } catch { self.error = error.localizedDescription }
+                exportFile = TempFile(url: try await Copies.download(child(name)) { progress = (title, $0) })
+            } catch { failure = error.shown }
             progress = nil
         }
     }
 
-    private func upload(_ url: URL) {
-        let name = url.lastPathComponent.replacingOccurrences(of: "/", with: "_")
-        progress = (String(format: String(localized: "files_sending"), name), 0)
+    private func upload(_ url: URL, as name: String) {
+        let title = String(format: String(localized: "files_sending"), name)
+        let to = child(name)
+        progress = (title, 0)
         Task {
             let ok = url.startAccessingSecurityScopedResource()
             defer { if ok { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let h = try FileHandle(forReadingFrom: url)
-                defer { try? h.close() }
-                let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.doubleValue ?? 0
-                var offset = 0
-                while true {
-                    let piece = try h.read(upToCount: 256 * 1024) ?? Data()
-                    if piece.isEmpty && offset > 0 { break }
-                    _ = try await client.call("fs.write", ["path": child(name), "offset": offset, "data": piece.base64EncodedString()], timeout: 60)
-                    offset += piece.count
-                    progress = (progress?.0 ?? "", size > 0 ? Double(offset) / size : 0)
-                    if piece.count < 256 * 1024 { break }
-                }
-            } catch { self.error = error.localizedDescription }
+            do { try await Copies.upload(url, to: to) { progress = (title, $0) } } catch { failure = error.shown }
             progress = nil
             reload += 1
         }
@@ -371,7 +419,13 @@ struct ToolsView: View {
             Button("tools_confirm", role: .destructive) {
                 let mode = reboot ?? "normal"
                 Task {
-                    do { _ = try await client.call("reboot", ["mode": mode]); message = String(localized: "tools_rebooting") } catch { message = error.localizedDescription }
+                    do {
+                        _ = try await client.call("reboot", ["mode": mode])
+                        message = String(localized: "tools_rebooting")
+                    } catch {
+                        // It may go before its answer has left.
+                        message = error.isLinkLost ? String(localized: "tools_rebooting") : error.shown
+                    }
                 }
                 reboot = nil
             }
@@ -385,21 +439,8 @@ struct ToolsView: View {
         Task {
             do {
                 guard let r = try await client.call("logs", ["kind": kind], timeout: 150) as? [String: Any] else { throw BridgeError("logs") }
-                let remote = r.s("path")
-                let url = FileManager.default.temporaryDirectory.appendingPathComponent((remote as NSString).lastPathComponent)
-                FileManager.default.createFile(atPath: url.path, contents: nil)
-                let h = try FileHandle(forWritingTo: url)
-                var offset = 0
-                while true {
-                    guard let p = try await client.call("fs.read", ["path": remote, "offset": offset, "length": 512 * 1024], timeout: 60) as? [String: Any] else { break }
-                    let data = Data(base64Encoded: p.s("data")) ?? Data()
-                    try h.write(contentsOf: data)
-                    offset += data.count
-                    if p.b("eof") || data.isEmpty { break }
-                }
-                try h.close()
-                exportFile = TempFile(url: url)
-            } catch { message = error.localizedDescription }
+                exportFile = TempFile(url: try await Copies.download(r.s("path")) { _ in })
+            } catch { message = error.shown }
             busyLog = nil
         }
     }
@@ -414,13 +455,25 @@ struct AndroidSettingsView: View {
     @State private var editing: (String, String)?
     @State private var key = ""
     @State private var value = ""
+    @State private var error: String?
+    /// A change the head unit refused: the list stays shown.
+    @State private var failure: String?
     @State private var reload = 0
+
+    private func change(_ method: String, _ params: [String: Any]) {
+        Task {
+            do {
+                _ = try await client.call(method, params)
+                reload += 1
+            } catch { failure = error.shown }
+        }
+    }
 
     var body: some View {
         List {
             Text("editor_warning").font(.footnote).foregroundStyle(.secondary)
             Picker("", selection: $ns) { ForEach(["system", "secure", "global"], id: \.self) { Text($0) } }.pickerStyle(.segmented)
-            if rows == nil { ProgressView() }
+            if let error { ErrorRow(message: error) { reload += 1 } } else if rows == nil { ProgressView() }
             ForEach((rows ?? []).filter { query.isEmpty || $0.0.localizedCaseInsensitiveContains(query) || $0.1.localizedCaseInsensitiveContains(query) }, id: \.0) { r in
                 Button {
                     key = r.0
@@ -438,14 +491,23 @@ struct AndroidSettingsView: View {
         .searchable(text: $query, prompt: Text("editor_search"))
         .toolbar { Button { key = ""; value = ""; editing = ("", "") } label: { Image(systemName: "plus") } }
         .task(id: "\(ns)#\(reload)") {
+            let space = ns
             rows = nil
-            rows = ((try? await client.call("settings.list", ["ns": ns], timeout: 30)) as? [[String: Any]] ?? []).map { ($0.s("key"), $0.s("value")) }
+            error = nil
+            do {
+                guard let a = try await client.call("settings.list", ["ns": space], timeout: 30) as? [[String: Any]] else { throw BridgeError("failed") }
+                if space == ns { rows = a.map { ($0.s("key"), $0.s("value")) } }
+            } catch { if space == ns { self.error = error.shown } }
         }
+        .alert(failure ?? "", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) { Button("ok") {} }
         .alert(editing.map { "\(ns) \($0.0.isEmpty ? String(localized: "editor_new") : $0.0)" } ?? "", isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } })) {
             if editing?.0.isEmpty == true { TextField("editor_key", text: $key) }
             TextField("editor_value", text: $value)
-            Button("editor_save") { Task { _ = try? await client.call("settings.put", ["ns": ns, "key": key, "value": value]); reload += 1 } }
-            if editing?.0.isEmpty == false { Button("files_delete", role: .destructive) { Task { _ = try? await client.call("settings.delete", ["ns": ns, "key": key]); reload += 1 } } }
+            Button("editor_save") {
+                let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !k.isEmpty { change("settings.put", ["ns": ns, "key": k, "value": value]) }
+            }
+            if editing?.0.isEmpty == false { Button("files_delete", role: .destructive) { change("settings.delete", ["ns": ns, "key": key]) } }
             Button("cancel", role: .cancel) {}
         }
     }

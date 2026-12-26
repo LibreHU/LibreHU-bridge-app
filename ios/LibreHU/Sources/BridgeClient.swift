@@ -38,6 +38,14 @@ final class BridgeClient: ObservableObject {
     private var channel: BridgeChannel?
     private var pending: [Int: CheckedContinuation<[String: Any], Error>] = [:]
     private var nextId = 1
+    /// The connection asked for last: an older one that ends later changes nothing.
+    private var attempt = 0
+
+    /// Connected to a head unit.
+    var online: Bool {
+        if case .connected = state { return true }
+        return false
+    }
 
     private var phoneName: String { String(UIDevice.current.name.prefix(64)) }
 
@@ -53,25 +61,54 @@ final class BridgeClient: ObservableObject {
         throw BridgeError(String(localized: "error_unreachable"))
     }
 
+    /// Ends the link there is, then starts a new attempt.
+    private func begin(_ name: String) -> Int {
+        disconnect()
+        state = .connecting(name)
+        return attempt
+    }
+
+    /// The handshake, the phone's authentication and the head unit's answer to it, within 15 seconds: something that
+    /// listens on this port without answering must not hold the app on "Connecting".
+    private func authenticate(_ stream: TcpStream, pinned: String, _ hello: (BridgeChannel) -> [String: Any]) async throws -> (BridgeChannel, [String: Any]) {
+        let limit: TimeInterval = 15
+        let start = Date()
+        let timer = Task {
+            try await Task.sleep(nanoseconds: UInt64(limit * 1_000_000_000))
+            stream.close()
+        }
+        defer { timer.cancel() }
+        do {
+            let ch = try await BridgeChannel.connect(stream, pinned: pinned)
+            try await ch.send(hello(ch))
+            let r = try await ch.receive()
+            guard r["ok"] as? Bool == true else { throw BridgeError(r["e"] as? String ?? "refused") }
+            return (ch, r)
+        } catch {
+            stream.close()
+            if Date().timeIntervalSince(start) >= limit { throw BridgeError("timeout") }
+            throw error
+        }
+    }
+
     /// Pairs with the head unit of a scanned QR code.
     func pair(_ code: PairingCode) async throws -> HeadUnit {
-        disconnect()
-        state = .connecting(code.name)
+        let mine = begin(code.name)
         do {
             let (stream, ip) = try await open(candidates(code.ips), port: code.port)
-            let ch = try await BridgeChannel.connect(stream, pinned: code.fingerprint)
-            try await ch.send(["mode": "qr", "name": phoneName, "proof": BridgeCrypto.b64(BridgeCrypto.hmac(key: code.token, data: ch.transcript))])
-            let r = try await ch.receive()
-            guard r["ok"] as? Bool == true, let id = r["id"] as? String, let cred = r["credential"] as? String else {
+            let (ch, r) = try await authenticate(stream, pinned: code.fingerprint) { ch in
+                ["mode": "qr", "name": phoneName, "proof": BridgeCrypto.b64(BridgeCrypto.hmac(key: code.token, data: ch.transcript))]
+            }
+            guard mine == attempt, let id = r["id"] as? String, let cred = r["credential"] as? String else {
                 ch.close()
-                throw BridgeError(r["e"] as? String ?? "refused")
+                throw BridgeError(mine == attempt ? "refused" : "cancelled")
             }
             let u = HeadUnit(fingerprint: code.fingerprint, name: r["unit"] as? String ?? code.name, deviceId: id, ips: [ip] + code.ips.filter { $0 != ip }, port: code.port)
             Units.shared.save(u, credential: try BridgeCrypto.unb64(cred))
             started(ch, u, via: ip)
             return u
         } catch {
-            state = .failed(error.localizedDescription)
+            if mine == attempt { state = .failed(error.shown) }
             throw error
         }
     }
@@ -79,17 +116,16 @@ final class BridgeClient: ObservableObject {
     /// Connects to a paired head unit (nothing when already connected to it).
     func connect(_ u: HeadUnit) async -> Bool {
         if case .connected = state, unit?.fingerprint == u.fingerprint, channel != nil { return true }
-        disconnect()
-        state = .connecting(u.name)
+        let mine = begin(u.name)
         do {
-            guard let cred = Units.shared.credential(u.fingerprint) else { throw BridgeError(String(localized: "error_pair_again")) }
+            guard let cred = Units.shared.credential(u.fingerprint) else { throw BridgeError("bad credential") }
             let (stream, ip) = try await open(candidates(u.ips), port: u.port)
-            let ch = try await BridgeChannel.connect(stream, pinned: u.fingerprint)
-            try await ch.send(["mode": "cred", "id": u.deviceId, "name": phoneName, "proof": BridgeCrypto.b64(BridgeCrypto.hmac(key: cred, data: ch.transcript))])
-            let r = try await ch.receive()
-            guard r["ok"] as? Bool == true else {
+            let (ch, r) = try await authenticate(stream, pinned: u.fingerprint) { ch in
+                ["mode": "cred", "id": u.deviceId, "name": phoneName, "proof": BridgeCrypto.b64(BridgeCrypto.hmac(key: cred, data: ch.transcript))]
+            }
+            guard mine == attempt else {
                 ch.close()
-                throw BridgeError(r["e"] as? String ?? "refused")
+                return false
             }
             var known = u
             known.name = r["unit"] as? String ?? u.name
@@ -98,7 +134,7 @@ final class BridgeClient: ObservableObject {
             started(ch, known, via: ip)
             return true
         } catch {
-            state = .failed(error.localizedDescription)
+            if mine == attempt { state = .failed(error.shown) }
             return false
         }
     }
@@ -110,7 +146,16 @@ final class BridgeClient: ObservableObject {
         Task { await readLoop(ch) }
         Task {
             try? await ch.send(["id": 0, "m": "subscribe"])
-            if let o = try? await call("hello") as? [String: Any] {
+            let hello: Any
+            do { hello = try await call("hello") } catch {
+                // Not a word in 15 seconds just after the handshake: a dead link, not a head unit without functions.
+                if channel === ch, (error as? BridgeError)?.message == "timeout" {
+                    close()
+                    state = .failed(error.shown)
+                }
+                return
+            }
+            if channel === ch, let o = hello as? [String: Any] {
                 info = UnitInfo(
                     name: o["unit"] as? String ?? "",
                     api: o["api"] as? Int ?? 0,
@@ -142,14 +187,15 @@ final class BridgeClient: ObservableObject {
         } catch {
             if channel === ch {
                 close()
-                state = .failed(error.localizedDescription)
+                state = .failed(error.shown)
             }
         }
     }
 
-    /// One request; throws the head unit's error.
+    /// One request; throws the head unit's error. A head unit that could not do it answers `false` (open an app,
+    /// restart, files, Android settings): an error too, never a success.
     func call(_ method: String, _ params: [String: Any] = [:], timeout: TimeInterval = 15) async throws -> Any {
-        guard let ch = channel else { throw BridgeError(String(localized: "error_not_connected")) }
+        guard let ch = channel else { throw BridgeError(String(localized: "err_not_connected")) }
         let id = nextId
         nextId += 1
         let reply: [String: Any] = try await withCheckedThrowingContinuation { cont in
@@ -167,7 +213,9 @@ final class BridgeClient: ObservableObject {
             }
         }
         if let e = reply["e"] { throw BridgeError(e as? String ?? "error") }
-        return reply["r"] ?? true
+        let result = reply["r"] ?? true
+        if let n = result as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID(), !n.boolValue { throw BridgeError("failed") }
+        return result
     }
 
     /// A request the head unit does not answer (`screen.touch`…), sent at once in the order asked.
@@ -175,7 +223,17 @@ final class BridgeClient: ObservableObject {
         channel?.post(["m": method, "p": params])
     }
 
+    /// Removes a paired head unit here, and this iPhone there when it is connected.
+    func forget(_ u: HeadUnit) async {
+        if online, unit?.fingerprint == u.fingerprint {
+            _ = try? await call("forget", timeout: 5)
+            disconnect()
+        }
+        Units.shared.remove(u.fingerprint)
+    }
+
     func disconnect() {
+        attempt += 1
         close()
         state = .idle
     }
