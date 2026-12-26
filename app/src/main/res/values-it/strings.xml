@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Italian translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LHU Bridge</string>
+    <string name="app_name">LHU Bridge Beta</string>
     <string name="pair_qr">Codice QR</string>
     <string name="pair_bt">Bluetooth</string>
     <string name="pair_bt_hint">Autoradio già associate a questo telefono. L\'autoradio chiede conferma.</string>

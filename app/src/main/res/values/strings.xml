@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LHU Bridge</string>
+    <string name="app_name">LHU Bridge Beta</string>
     <string name="pair_qr">QR code</string>
     <string name="pair_bt">Bluetooth</string>
     <string name="pair_bt_hint">Head units already paired with this phone. The head unit asks to confirm.</string>

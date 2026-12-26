@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Chinese (Simplified) translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LHU Bridge</string>
+    <string name="app_name">LHU Bridge Beta</string>
     <string name="pair_qr">二维码</string>
     <string name="pair_bt">蓝牙</string>
     <string name="pair_bt_hint">已与这部手机配对的车机。车机会请求确认。</string>

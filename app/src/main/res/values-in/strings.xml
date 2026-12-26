@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Indonesian translation (LibreHU). Corrections welcome: https://github.com/LibreHU -->
 <resources>
-    <string name="app_name">LHU Bridge</string>
+    <string name="app_name">LHU Bridge Beta</string>
     <string name="pair_qr">Kode QR</string>
     <string name="pair_bt">Bluetooth</string>
     <string name="pair_bt_hint">Head unit yang sudah disambungkan dengan ponsel ini. Head unit meminta konfirmasi.</string>
