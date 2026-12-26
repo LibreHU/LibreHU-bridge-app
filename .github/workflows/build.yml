@@ -11,28 +11,45 @@ on:
 permissions:
   contents: write # rolling release per branch (LibreHU OTA)
 
+# One build per branch: a new push cancels the build still running for the same branch.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0 # versionCode = commit count, versionName = git describe
 
       - name: JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
       - name: Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
+        with:
+          # Only main writes the cache: the other branches read it, their own copies would push it out (10 GB in all).
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Android SDK licences
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
 
-      - name: Build APK (release, R8)
-        run: ./gradlew --no-daemon :app:assembleRelease
+      # One call: the tests, the lint (a text missing in one of the 20 languages stops it) and the APK share the work.
+      - name: Tests, lint and APK (release, R8)
+        run: ./gradlew --no-daemon --continue :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
+
+      - name: Upload the reports of a failed test or lint
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: LibreHU-Bridge-reports-${{ github.sha }}
+          path: app/build/reports/
+          if-no-files-found: ignore
 
       # LibreHU apps key 2026 by APK key rotation (first LibreHU key -> 2026 key, Android 9+): installed apps update over
       # it and keep their data; an APK signed with the first key (retired) alone can no longer update them. Without the
@@ -44,7 +61,7 @@ jobs:
         run: tools/ci/sign_apps_key_2026.sh app/build/outputs/apk/release/*.apk
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: LibreHU-Bridge-${{ github.sha }}
           path: app/build/outputs/apk/release/*.apk
@@ -53,7 +70,7 @@ jobs:
       - name: Upload the R8 reports
         # usage.txt lists the code R8 removed (first place to look for a "class / method not found" crash),
         # configuration.txt the rules applied; no mapping needed, the code is not renamed (proguard-rules.pro).
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: LibreHU-Bridge-r8-${{ github.sha }}
           path: app/build/outputs/mapping/release/
@@ -89,13 +106,14 @@ jobs:
           # which does not count against the GitHub API limit (60 requests per hour without an account).
           { printf 'apk=%s\nsize=%s\ndate=%s\n' "$OUT" "$(stat -c %s "$OUT")" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"; cat notes.txt; } > release.txt
           gh release upload "$TAG" "$OUT" release.txt --clobber
-          # Numbered copy of this build, so that LibreHU OTA can install an older version; the last 15 per branch kept.
+          # Numbered copy of this build, so that LibreHU OTA can install an older version; the last 15 per branch kept
+          # (number checked: main must not count nor delete the builds of main-beta).
           BTAG="build-$SLUG-$CODE"
           if ! gh release view "$BTAG" >/dev/null 2>&1; then
             git tag -f "$BTAG" "$GITHUB_SHA"
             git push -f origin "refs/tags/$BTAG"
             gh release create "$BTAG" "$OUT" --title "$APP $NAME ($BRANCH, $CODE)" --notes-file notes.txt --prerelease --verify-tag
           fi
-          gh release list --limit 300 --json tagName --jq ".[].tagName | select(startswith(\"build-$SLUG-\"))" \
+          gh release list --limit 300 --json tagName --jq ".[].tagName | select(test(\"^build-$SLUG-[0-9]+$\"))" \
             | awk -F- '{ print $NF, $0 }' | sort -n | head -n -15 | cut -d' ' -f2 \
             | while read -r old; do gh release delete "$old" --cleanup-tag -y; done
