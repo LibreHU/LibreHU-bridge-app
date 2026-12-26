@@ -1,6 +1,7 @@
 package org.librehu.bridge.ui
 
 import android.content.Context
+import android.text.format.Formatter
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -27,9 +28,9 @@ object Labels {
         )
     private val UNITS =
         mapOf(
-            "SPEED" to "km/h", "RPM" to "tr/min", "COOLANT_TEMP" to "°C", "OIL_TEMP" to "°C", "INTAKE_TEMP" to "°C",
-            "AMBIENT_TEMP" to "°C", "ENGINE_LOAD" to "%", "THROTTLE" to "%", "FUEL_LEVEL" to "%", "FUEL_RATE" to "L/h",
-            "BATTERY" to "V", "MODULE_VOLTAGE" to "V", "MAF" to "g/s",
+            "SPEED" to "km/h", "COOLANT_TEMP" to "°C", "OIL_TEMP" to "°C", "INTAKE_TEMP" to "°C", "AMBIENT_TEMP" to "°C",
+            "ENGINE_LOAD" to "%", "THROTTLE" to "%", "FUEL_LEVEL" to "%", "FUEL_RATE" to "L/h", "BATTERY" to "V",
+            "MODULE_VOLTAGE" to "V", "MAF" to "g/s",
         )
 
     fun obd(
@@ -37,56 +38,67 @@ object Labels {
         key: String,
     ): String = OBD[key]?.let { context.getString(it) } ?: key.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
 
-    fun format(
+    fun unit(
+        context: Context,
+        key: String,
+    ): String = if (key == "RPM") context.getString(R.string.obd_rpm_unit) else UNITS[key].orEmpty()
+
+    /** The number alone, "—" without one. */
+    fun number(
         key: String,
         value: String?,
     ): String {
         val v = value?.toDoubleOrNull() ?: return "—"
         val decimals = if (key == "BATTERY" || key == "MODULE_VOLTAGE" || key == "FUEL_RATE") 1 else 0
-        return String.format(Locale.getDefault(), "%.${decimals}f", v) + (UNITS[key]?.let { " $it" } ?: "")
+        return String.format(Locale.getDefault(), "%.${decimals}f", v)
     }
+
+    fun format(
+        context: Context,
+        key: String,
+        value: String?,
+    ): String = listOf(number(key, value), if (value?.toDoubleOrNull() == null) "" else unit(context, key)).filter { it.isNotEmpty() }.joinToString(" ")
 
     fun battery(
         context: Context,
         b: JsonObject,
+        percent: Boolean = true,
     ): String {
         val v = (b["voltage"] as? JsonPrimitive)?.doubleOrNull ?: return "—"
-        val p = (b["percent"] as? JsonPrimitive)?.intOrNull
+        val p = (b["percent"] as? JsonPrimitive)?.intOrNull?.takeIf { it >= 0 }
         val status =
             when ((b["status"] as? JsonPrimitive)?.contentOrNull) {
                 "CHARGING" -> context.getString(R.string.bat_charging)
                 "NOT_CHARGING" -> context.getString(R.string.bat_not_charging)
                 "OVERVOLTAGE" -> context.getString(R.string.bat_over)
-                else -> p?.let { "$it %" } ?: ""
+                else -> p?.takeIf { percent }?.let { "$it %" } ?: ""
             }
         return String.format(Locale.getDefault(), "%.1f V", v) + if (status.isNotEmpty()) " · $status" else ""
     }
 
-    /** Readable name of a thermal zone (`mtktscpu` → CPU, `battery`…); the zone's own name otherwise. */
-    fun thermal(type: String): String {
+    /** Readable name of a thermal zone (`mtktscpu`: CPU, `battery`…); the zone's own name otherwise. */
+    fun thermal(
+        context: Context,
+        type: String,
+    ): String {
         val t = type.lowercase()
         return when {
             "cpu" in t || "soc" in t -> "CPU"
             "gpu" in t -> "GPU"
             "pmic" in t -> "PMIC"
-            "bat" in t -> "Batt."
+            "bat" in t -> context.getString(R.string.obd_battery)
             "ap" == t || "tsap" in t -> "AP"
             "pa" in t && "pad" !in t -> "PA"
-            "board" in t || "pcb" in t -> "Board"
+            "board" in t || "pcb" in t -> context.getString(R.string.temp_board)
             else -> type.removePrefix("mtkts").removePrefix("mtk")
         }
     }
 
     /** Size in B, KB, MB, GB (powers of 1024). */
-    fun bytes(n: Long): String {
-        if (n < 1024) return "$n B"
-        val units = listOf("KB", "MB", "GB", "TB")
-        var v = n / 1024.0
-        var u = 0
-        while (v >= 1024 && u < units.size - 1) {
-            v /= 1024
-            u++
-        }
-        return String.format(java.util.Locale.getDefault(), if (v >= 100) "%.0f %s" else "%.1f %s", v, units[u])
-    }
+    fun bytes(
+        context: Context,
+        n: Long,
+    ): String = Formatter.formatShortFileSize(context, n)
 }
+
+internal fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull.orEmpty()

@@ -19,6 +19,8 @@ object AppUpdate {
         val versionName: String,
         /** The APK, opened in the browser to download it. */
         val apkUrl: String,
+        /** SHA-256 of the APK as the CI built it, to compare with the file downloaded; empty in older releases. */
+        val sha256: String,
     ) {
         val newer: Boolean get() = versionCode > BuildConfig.VERSION_CODE
     }
@@ -55,7 +57,7 @@ object AppUpdate {
                     .mapNotNull { line -> line.split('=', limit = 2).takeIf { it.size == 2 } }
                     .associate { it[0].trim() to it[1].trim() }
             val code = kv["versionCode"]?.toLongOrNull() ?: throw IOException("release.txt without versionCode")
-            return Release(code, kv["versionName"].orEmpty(), "$base/${kv["apk"] ?: "LibreHU-Bridge-$slug.apk"}")
+            return Release(code, kv["versionName"].orEmpty(), "$base/${kv["apk"] ?: "LibreHU-Bridge-$slug.apk"}", kv["sha256"].orEmpty())
         } finally {
             c.disconnect()
         }

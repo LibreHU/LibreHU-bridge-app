@@ -21,7 +21,10 @@ data class HeadUnit(
     val fingerprint: String,
     val name: String,
     val deviceId: String,
-    /** Access key (base64url), kept encrypted by the Android keystore on disk. */
+    /**
+     * Access key (base64url), kept encrypted by the Android keystore on disk. Empty when the keystore could not read it
+     * back: the head unit stays in the list and has to be paired again.
+     */
     val credential: String,
     val ips: List<String>,
     val port: Int,
@@ -58,22 +61,36 @@ class Units private constructor(
     context: Context,
 ) {
     private val prefs = context.applicationContext.getSharedPreferences("units", Context.MODE_PRIVATE)
+
+    /** Encrypted keys as read from the disk, written back as they are when they could not be read. */
+    private val sealed = HashMap<String, String>()
     private val _units = MutableStateFlow(load())
     val units: StateFlow<List<HeadUnit>> = _units.asStateFlow()
 
+    /** The head unit used last, the one Android Auto shows; the first one before any was used. */
+    val last: HeadUnit? get() = prefs.getString("last", null).let { fp -> units.value.firstOrNull { it.fingerprint == fp } } ?: units.value.firstOrNull()
+
+    fun use(fingerprint: String) = prefs.edit().putString("last", fingerprint).apply()
+
+    @Synchronized
     fun save(u: HeadUnit) = store(_units.value.filter { it.fingerprint != u.fingerprint } + u)
 
+    @Synchronized
     fun remove(fingerprint: String) = store(_units.value.filter { it.fingerprint != fingerprint })
 
-    /** New addresses seen (the head unit's IP changes with the network). */
-    fun updateIps(
+    /** The head unit answered at [ip] (it changes with the network): the first address tried next time. */
+    @Synchronized
+    fun seenAt(
         fingerprint: String,
-        ips: List<String>,
+        ip: String,
     ) {
         val u = _units.value.firstOrNull { it.fingerprint == fingerprint } ?: return
-        if (u.ips != ips) save(u.copy(ips = ips))
+        val ips = (listOf(ip) + (u.ips - ip)).take(MAX_IPS)
+        // Same place in the list: the order on the home screen does not move.
+        if (u.ips != ips) store(_units.value.map { if (it === u) u.copy(ips = ips) else it })
     }
 
+    @Synchronized
     private fun store(list: List<HeadUnit>) {
         val a =
             JSONArray(
@@ -82,7 +99,7 @@ class Units private constructor(
                         .put("fp", it.fingerprint)
                         .put("name", it.name)
                         .put("id", it.deviceId)
-                        .put("cred", seal(it.credential))
+                        .put("cred", if (it.credential.isEmpty()) sealed[it.fingerprint].orEmpty() else seal(it.credential))
                         .put("ips", JSONArray(it.ips))
                         .put("port", it.port)
                         .put("bt", it.bluetooth ?: "")
@@ -95,14 +112,14 @@ class Units private constructor(
     private fun load(): List<HeadUnit> =
         runCatching {
             val a = JSONArray(prefs.getString("units", "[]"))
-            (0 until a.length()).mapNotNull { i ->
+            (0 until a.length()).map { i ->
                 val o = a.getJSONObject(i)
-                val cred = runCatching { open(o.getString("cred")) }.getOrNull() ?: return@mapNotNull null
+                sealed[o.getString("fp")] = o.optString("cred")
                 HeadUnit(
                     o.getString("fp"),
                     o.getString("name"),
                     o.getString("id"),
-                    cred,
+                    runCatching { open(o.getString("cred")) }.getOrDefault(""),
                     o.getJSONArray("ips").let { ips -> (0 until ips.length()).map { ips.getString(it) } },
                     o.optInt("port", 47800),
                     o.optString("bt").ifBlank { null },
@@ -142,6 +159,7 @@ class Units private constructor(
     }
 
     companion object {
+        private const val MAX_IPS = 5
         private const val ALIAS = "librehu-bridge-units"
 
         @Volatile

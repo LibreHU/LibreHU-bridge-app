@@ -4,52 +4,60 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeDown
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.BatteryStd
 import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material.icons.filled.GpsNotFixed
 import androidx.compose.material.icons.filled.GpsOff
-import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.CircularWavyProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
+import java.util.Locale
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -57,166 +65,233 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import org.librehu.bridge.R
 import org.librehu.bridge.data.BridgeClient
+import org.librehu.bridge.data.Notices
 import org.librehu.bridge.data.Remote.bool
 import org.librehu.bridge.data.Remote.long
 import org.librehu.bridge.data.Remote.str
-import org.librehu.bridge.data.UnitInfo
-import java.util.Locale
-
-/** Colours of the GPS states, as on LibreHU Launcher's status bar (searching yellow, fix green). */
-private val GPS_SEARCHING = Color(0xFFFDD663)
-private val GPS_FIX = Color(0xFF81C995)
+import org.librehu.bridge.data.attempt
 
 /**
- * The head unit at a glance, live (the `values` event, every second): car battery, GPS (fix, satellites used / in
- * view, their signals), temperatures of the SoC and the sensors with the CPU, memory and storage, OBD values, car
- * values, and the media keys.
+ * The head unit at a glance, live (the `values` event, every second): car battery, media keys, OBD values, GPS (fix,
+ * satellites used / in view, their signals), temperatures, memory and storage, car values.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Dashboard(
-    info: UnitInfo?,
-    connected: Boolean,
-) {
-    val context = LocalContext.current
-    val client = BridgeClient.get(context)
+fun Dashboard(link: UnitLink) {
+    val client = BridgeClient.get(LocalContext.current)
     val scope = rememberCoroutineScope()
     val values by client.values.collectAsStateWithLifecycle()
-    // GPS listened to on the head unit only while this screen is shown.
-    if (info?.has("gps") == true) {
-        DisposableEffect(connected) {
-            if (connected) gpsWatch(scope, client, true)
-            onDispose { if (connected) gpsWatch(CoroutineScope(Dispatchers.IO), client, false) }
+    // The head unit listens to the GPS only while this screen is really shown (not behind another app).
+    if (link.info?.has("gps") == true) {
+        LifecycleStartEffect(link.connected) {
+            if (link.connected) client.post("gps.watch", buildJsonObject { put("on", true) })
+            onStopOrDispose { if (link.connected) client.post("gps.watch", buildJsonObject { put("on", false) }) }
         }
     }
+    if (!link.connected) return
+    val v = values
 
     fun key(a: String) {
-        scope.launch { runCatching { client.call("key", buildJsonObject { put("action", a) }) } }
+        scope.launch { attempt { client.call("key", buildJsonObject { put("action", a) }) }.onFailure(Notices::failed) }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { BatteryCard(values?.get("battery") as? JsonObject) }
-        (values?.get("gps") as? JsonObject)?.let { g -> item { GpsCard(g) } }
-        (values?.get("system") as? JsonObject)?.let { s -> item { SystemCard(s) } }
-        val obd = (values?.get("obd") as? JsonObject).orEmpty().filterKeys { it != "BATTERY" }
+    PageList {
+        if (v == null) {
+            item { Waiting(stringResource(R.string.reading)) }
+        } else {
+            item { BatteryPanel(v["battery"] as? JsonObject) }
+        }
+        item { SectionTitle(stringResource(R.string.media)) }
+        item { MediaPanel(::key) }
+        val obd = (v?.get("obd") as? JsonObject).orEmpty().filterKeys { it != "BATTERY" }
         if (obd.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.live_values)) }
             item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
-                    obd.forEach { (k, v) ->
-                        ValueTile(Labels.obd(context, k), Labels.format(k, (v as? JsonPrimitive)?.contentOrNull), iconFor(k), Modifier.weight(1f))
-                    }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = 2) {
+                    obd.forEach { (k, x) -> ValueTile(k, (x as? JsonPrimitive)?.contentOrNull) }
                 }
             }
         }
-        val car = (values?.get("car") as? JsonObject).orEmpty()
+        (v?.get("gps") as? JsonObject)?.let { g ->
+            item { SectionTitle(stringResource(R.string.gps)) }
+            item { GpsPanel(g) }
+        }
+        (v?.get("system") as? JsonObject)?.let { s ->
+            item { SectionTitle(stringResource(R.string.system)) }
+            item { SystemPanel(s) }
+        }
+        val car = (v?.get("car") as? JsonObject).orEmpty().entries.toList()
         if (car.isNotEmpty()) {
             item { SectionTitle(stringResource(R.string.car_values)) }
-            item {
-                Card(shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(vertical = 6.dp)) {
-                        car.forEach { (k, v) ->
-                            ListItem(
-                                headlineContent = { Text(k.substringAfter('/')) },
-                                trailingContent = { Text((v as? JsonPrimitive)?.contentOrNull ?: "—", style = MaterialTheme.typography.titleMedium) },
-                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                            )
-                        }
-                    }
-                }
+            items(car.size, key = { "car/${car[it].key}" }) { i ->
+                val (k, x) = car[i]
+                Line(k.substringAfter('/'), i, car.size, trailing = { Text((x as? JsonPrimitive)?.contentOrNull ?: "—", style = MaterialTheme.typography.titleMedium) })
             }
         }
-        if (connected) {
-            item { SectionTitle(stringResource(R.string.media)) }
-            item { MediaCard(::key) }
-        }
-        if (values == null && connected) {
-            item { Text(stringResource(R.string.no_values), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
-        if (info != null && info.bridge < 2) {
-            item { StatusBanner(stringResource(R.string.update_service), null) }
+        if (link.info != null && link.info.bridge < 2) {
+            item { StatusCard(stringResource(R.string.update_service), Tone.INFO, Modifier.padding(top = 12.dp)) }
         }
     }
 }
 
-private fun gpsWatch(
-    scope: CoroutineScope,
-    client: BridgeClient,
-    on: Boolean,
+/** A share of a whole on a ring, what it is in its middle; the ring waves while [live] (battery charging). */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Ring(
+    fraction: Float,
+    color: Color,
+    live: Boolean = false,
+    content: @Composable () -> Unit,
 ) {
-    scope.launch { runCatching { client.call("gps.watch", buildJsonObject { put("on", on) }) } }
+    val stroke = with(LocalDensity.current) { Stroke(8.dp.toPx(), cap = StrokeCap.Round) }
+    Box(Modifier.size(112.dp).semantics(mergeDescendants = true) {}, Alignment.Center) {
+        CircularWavyProgressIndicator(
+            progress = { fraction },
+            modifier = Modifier.size(112.dp).clearAndSetSemantics {},
+            color = color,
+            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            stroke = stroke,
+            trackStroke = stroke,
+            amplitude = { if (live) 1f else 0f },
+        )
+        Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }
+    }
 }
 
-/** GPS: the launcher's icon and colours, satellites used / in view on a ring, each constellation, each signal. */
+/** A few figures in the middle of a [Ring], smaller rather than cut. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun GpsCard(g: JsonObject) {
+private fun RingValue(text: String) =
+    Text(text, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 22.sp))
+
+/** Car battery: its charge (engine off) or its voltage, and what it is doing. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun BatteryPanel(b: JsonObject?) {
+    val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val volts = (b?.get("voltage") as? JsonPrimitive)?.doubleOrNull
+    val percent = (b?.get("percent") as? JsonPrimitive)?.intOrNull?.takeIf { it >= 0 }
+    val status = (b?.get("status") as? JsonPrimitive)?.contentOrNull
+    val fraction = percent?.div(100f) ?: volts?.let { ((it - 11.5) / (15.0 - 11.5)).toFloat().coerceIn(0f, 1f) } ?: 0f
+    val bad = status == "OVERVOLTAGE" || status == "NOT_CHARGING" || percent != null && percent < 30
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Ring(fraction, if (bad) c.error else if (status == "CHARGING") c.good else c.primary, live = status == "CHARGING") {
+                if (volts == null) Icon(Icons.Default.BatteryStd, null, tint = c.onSurfaceVariant)
+                else RingValue(percent?.let { "$it %" } ?: String.format(LocalLocale.current.platformLocale, "%.1f V", volts))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.battery), style = MaterialTheme.typography.titleMediumEmphasized)
+                Text(
+                    if (b == null || volts == null) stringResource(R.string.battery_none) else Labels.battery(context, b, percent = false),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (bad) c.error else c.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** Media and volume keys of the head unit. */
+@Composable
+private fun MediaPanel(key: (String) -> Unit) =
+    Panel {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            IconKey(Icons.Default.SkipPrevious, stringResource(R.string.media_previous), { key("PREVIOUS") }, size = KeySize.MEDIUM, emphasis = Emphasis.TONAL)
+            IconKey(Icons.Default.PlayArrow, stringResource(R.string.media_play), { key("PLAY_PAUSE") }, size = KeySize.LARGE, emphasis = Emphasis.FILLED)
+            IconKey(Icons.Default.SkipNext, stringResource(R.string.media_next), { key("NEXT") }, size = KeySize.MEDIUM, emphasis = Emphasis.TONAL)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            IconKey(Icons.AutoMirrored.Filled.VolumeDown, stringResource(R.string.volume_down), { key("VOLUME_DOWN") }, size = KeySize.MEDIUM)
+            IconKey(Icons.AutoMirrored.Filled.VolumeOff, stringResource(R.string.volume_mute), { key("MUTE") }, size = KeySize.MEDIUM)
+            IconKey(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.volume_up), { key("VOLUME_UP") }, size = KeySize.MEDIUM)
+        }
+    }
+
+/** One OBD value: the figure large, its unit after it. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun RowScope.ValueTile(
+    key: String,
+    value: String?,
+) {
+    val context = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    Panel(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
+        Icon(iconFor(key), null, tint = c.primary)
+        Column {
+            Text(
+                buildAnnotatedString {
+                    append(Labels.number(key, value))
+                    withStyle(SpanStyle(fontSize = 0.6.em, color = c.onSurfaceVariant)) { append(" ${Labels.unit(context, key)}") }
+                },
+                style = MaterialTheme.typography.headlineSmallEmphasized,
+                maxLines = 1,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = 24.sp),
+            )
+            Text(Labels.obd(context, key), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        }
+    }
+}
+
+/** GPS: satellites used / in view on a ring, each constellation, each signal; state and figures in words. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun GpsPanel(g: JsonObject) {
     val c = MaterialTheme.colorScheme
     val visible = g.long("visible").toInt()
     val used = g.long("used").toInt()
-    val fix = g.bool("fix")
-    val on = g.bool("enabled")
-    val (icon, tint, state) =
+    val (icon: ImageVector, tint, state) =
         when {
-            !on -> Triple(Icons.Default.GpsOff, c.onSurfaceVariant, stringResource(R.string.gps_off))
-            fix -> Triple(Icons.Default.GpsFixed, GPS_FIX, stringResource(R.string.gps_fix))
-            else -> Triple(Icons.Default.GpsNotFixed, GPS_SEARCHING, stringResource(R.string.gps_searching))
+            !g.bool("enabled") -> Triple(Icons.Default.GpsOff, c.onSurfaceVariant, R.string.gps_off)
+            g.bool("fix") -> Triple(Icons.Default.GpsFixed, c.good, R.string.gps_fix)
+            else -> Triple(Icons.Default.GpsNotFixed, c.warning, R.string.gps_searching)
         }
-    ElevatedCard(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
-                    val track = c.surfaceContainerHighest
-                    Canvas(Modifier.fillMaxSize()) {
-                        val stroke = 12.dp.toPx()
-                        val topLeft = Offset(stroke / 2, stroke / 2)
-                        val arc = Size(size.width - stroke, size.height - stroke)
-                        drawArc(track, 135f, 270f, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
-                        if (visible > 0) drawArc(tint, 135f, 270f * used / visible, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
-                    }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$used/$visible", style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.gps_sats), style = MaterialTheme.typography.labelMedium, color = c.onSurfaceVariant)
-                    }
-                }
-                Column(Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.gps), style = MaterialTheme.typography.titleMedium)
-                    }
-                    Text(state, style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
-                    val details =
-                        listOfNotNull(
-                            g["accuracyM"]?.let { stringResource(R.string.gps_accuracy, g.long("accuracyM")) },
-                            g["speedKmh"]?.let { stringResource(R.string.gps_speed, g.long("speedKmh")) },
-                            g["altitudeM"]?.let { stringResource(R.string.gps_altitude, g.long("altitudeM")) },
-                            g["firstFixMs"]?.let { stringResource(R.string.gps_ttff, g.long("firstFixMs") / 1000.0) },
-                            if (used > 0) stringResource(R.string.gps_cn0, g.long("cn0")) else null,
-                        )
-                    if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
-                }
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Ring(if (visible > 0) used.toFloat() / visible else 0f, tint) {
+                RingValue("$used/$visible")
+                Text(
+                    stringResource(R.string.gps_sats),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp),
+                )
             }
-            val constellations = (g["constellations"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-            if (constellations.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    constellations.forEach { k ->
-                        AssistChip(
-                            onClick = {},
-                            label = { Text("${k.str("name")} ${k.long("used")}/${k.long("visible")}") },
-                            colors = AssistChipDefaults.assistChipColors(labelColor = if (k.long("used") > 0) GPS_FIX else c.onSurfaceVariant),
-                        )
-                    }
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Icon(icon, null, tint = tint)
+                    Text(stringResource(state), style = MaterialTheme.typography.titleMediumEmphasized)
                 }
+                val details =
+                    listOfNotNull(
+                        g["accuracyM"]?.let { stringResource(R.string.gps_accuracy, g.long("accuracyM")) },
+                        g["speedKmh"]?.let { stringResource(R.string.gps_speed, g.long("speedKmh")) },
+                        g["altitudeM"]?.let { stringResource(R.string.gps_altitude, g.long("altitudeM")) },
+                        g["firstFixMs"]?.let { stringResource(R.string.gps_ttff, g.long("firstFixMs") / 1000.0) },
+                        if (used > 0) stringResource(R.string.gps_cn0, g.long("cn0")) else null,
+                    )
+                if (details.isNotEmpty()) Text(details.joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
             }
-            val sats = (g["sats"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
-            if (sats.isNotEmpty()) SignalBars(sats, tint)
         }
+        val constellations = (g["constellations"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        if (constellations.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                constellations.forEach { k -> Pill("${k.str("name")} ${k.long("used")}/${k.long("visible")}", if (k.long("used") > 0) c.good else c.onSurfaceVariant) }
+            }
+        }
+        val sats = (g["sats"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        if (sats.isNotEmpty()) SignalBars(sats, tint)
     }
 }
 
-/** One bar per satellite, its C/N0 (0..50 dB-Hz), coloured when it is used in the fix. */
+/** One bar per satellite, its C/N0 (0 to 50 dB-Hz), coloured when it is used in the fix; said in words above. */
 @Composable
 private fun SignalBars(
     sats: List<JsonObject>,
@@ -224,71 +299,57 @@ private fun SignalBars(
 ) {
     val idle = MaterialTheme.colorScheme.outlineVariant
     Canvas(Modifier.fillMaxWidth().height(56.dp)) {
-        val n = sats.size
-        val w = size.width / n
+        val w = size.width / sats.size
         sats.forEachIndexed { i, s ->
-            val f = (s.long("cn0") / 50f).coerceIn(0.04f, 1f)
-            val h = size.height * f
-            drawRect(if (s.bool("used")) used else idle, Offset(i * w + w * 0.15f, size.height - h), Size(w * 0.7f, h))
+            val h = size.height * (s.long("cn0") / 50f).coerceIn(0.04f, 1f)
+            drawRoundRect(if (s.bool("used")) used else idle, Offset(i * w + w * 0.15f, size.height - h), Size(w * 0.7f, h), CornerRadius(w * 0.35f))
         }
     }
 }
 
-/** Temperatures (the hottest first: the SoC), CPU, memory, storage, uptime. */
-@OptIn(ExperimentalLayoutApi::class)
+/** Temperatures (the hottest first), processor, memory, storage, time since the start. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SystemCard(s: JsonObject) {
+private fun SystemPanel(s: JsonObject) {
     val c = MaterialTheme.colorScheme
+    val context = LocalContext.current
     val temps =
         (s["temps"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }.mapNotNull { t ->
             (t["c"] as? JsonPrimitive)?.doubleOrNull?.let { t.str("name") to it }
         }.sortedByDescending { it.second }
-    fun colour(t: Double) =
-        when {
-            t >= 80 -> c.error
-            t >= 60 -> GPS_SEARCHING
-            else -> GPS_FIX
-        }
-    ElevatedCard(shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Thermostat, null, tint = temps.firstOrNull()?.let { colour(it.second) } ?: c.primary)
-                Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.system), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                temps.firstOrNull()?.let { (_, t) -> Text(String.format(Locale.getDefault(), "%.0f °C", t), style = MaterialTheme.typography.headlineSmall, color = colour(t)) }
+
+    fun colour(t: Double) = if (t >= 80) c.error else if (t >= 60) c.warning else c.good
+
+    fun degrees(t: Double) = String.format(Locale.getDefault(), "%.0f °C", t)
+    Panel {
+        if (temps.isEmpty()) {
+            Text(stringResource(R.string.system_no_temps), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Icon(Icons.Default.Thermostat, null, tint = colour(temps[0].second))
+                Text(Labels.thermal(context, temps[0].first), style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.weight(1f))
+                Text(degrees(temps[0].second), style = MaterialTheme.typography.headlineSmallEmphasized, color = colour(temps[0].second))
             }
-            if (temps.isNotEmpty()) {
+            if (temps.size > 1) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    temps.forEach { (name, t) ->
-                        AssistChip(
-                            onClick = {},
-                            label = { Text("${Labels.thermal(name)} ${String.format(Locale.getDefault(), "%.0f", t)} °C", maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            colors = AssistChipDefaults.assistChipColors(labelColor = colour(t)),
-                        )
-                    }
+                    temps.drop(1).forEach { (name, t) -> Pill("${Labels.thermal(context, name)} ${degrees(t)}", colour(t)) }
                 }
-            } else {
-                Text(stringResource(R.string.system_no_temps), style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
             }
-            val mhz = (s["cpuMhz"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toLongOrNull() }.filter { it > 0 }
-            val load = (s["load"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.doubleOrNull }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Memory, null, tint = c.onSurfaceVariant, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    listOfNotNull(
-                        if (mhz.isNotEmpty()) stringResource(R.string.system_cpu, mhz.size, mhz.max()) else null,
-                        load.firstOrNull()?.let { stringResource(R.string.system_load, it) },
-                        stringResource(R.string.system_uptime, s.long("uptimeS") / 3600, s.long("uptimeS") % 3600 / 60),
-                    ).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.onSurfaceVariant,
-                )
-            }
-            Usage(stringResource(R.string.system_memory), s.long("memTotal") - s.long("memFree"), s.long("memTotal"))
-            (s["data"] as? JsonObject)?.let { Usage(stringResource(R.string.system_data), it.long("total") - it.long("free"), it.long("total")) }
-            (s["sdcard"] as? JsonObject)?.let { Usage(stringResource(R.string.system_sdcard), it.long("total") - it.long("free"), it.long("total")) }
         }
+        val mhz = (s["cpuMhz"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull?.toLongOrNull() }.filter { it > 0 }
+        val load = (s["load"] as? JsonArray).orEmpty().firstNotNullOfOrNull { (it as? JsonPrimitive)?.doubleOrNull }
+        Text(
+            listOfNotNull(
+                if (mhz.isNotEmpty()) stringResource(R.string.system_cpu, mhz.size, mhz.max()) else null,
+                load?.let { stringResource(R.string.system_load, it) },
+                stringResource(R.string.system_uptime, s.long("uptimeS") / 3600, s.long("uptimeS") % 3600 / 60),
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = c.onSurfaceVariant,
+        )
+        Usage(stringResource(R.string.system_memory), s.long("memTotal") - s.long("memFree"), s.long("memTotal"))
+        (s["data"] as? JsonObject)?.let { Usage(stringResource(R.string.system_data), it.long("total") - it.long("free"), it.long("total")) }
+        (s["sdcard"] as? JsonObject)?.let { Usage(stringResource(R.string.system_sdcard), it.long("total") - it.long("free"), it.long("total")) }
     }
 }
 
@@ -299,17 +360,14 @@ private fun Usage(
     total: Long,
 ) {
     if (total <= 0) return
+    val context = LocalContext.current
+    val c = MaterialTheme.colorScheme
     val f = (used.toFloat() / total).coerceIn(0f, 1f)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row {
-            Text(label, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-            Text("${Labels.bytes(used)} / ${Labels.bytes(total)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(label, style = MaterialTheme.typography.bodyMedium)
+            Text("${Labels.bytes(context, used)} / ${Labels.bytes(context, total)}", style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
         }
-        LinearProgressIndicator(
-            progress = { f },
-            modifier = Modifier.fillMaxWidth(),
-            color = if (f > 0.9f) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-            drawStopIndicator = {},
-        )
+        LinearProgressIndicator({ f }, Modifier.fillMaxWidth().heightIn(min = 8.dp), color = if (f > 0.9f) c.error else c.primary, drawStopIndicator = {})
     }
 }

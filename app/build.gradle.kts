@@ -25,7 +25,7 @@ android {
 
     defaultConfig {
         applicationId = "org.librehu.bridge"
-        // Phones: Android 8 and later.
+        // Phones: Android 9 and later (the APK Signature Scheme v3 key rotation needs it).
         minSdk = 28
         targetSdk = 35
         versionCode = git("rev-list", "--count", "HEAD")?.toIntOrNull() ?: 1
@@ -33,6 +33,22 @@ android {
         // Edition (branch) of this build: its rolling release latest-<branch> holds the newer versions (AppUpdate).
         buildConfigField("String", "BRANCH", "\"${branchName()}\"")
     }
+
+    // Size: the 20 languages of the app only; AndroidX and Material bring about 80 more otherwise.
+    androidResources {
+        localeFilters +=
+            listOf(
+                "en", "fr", "cs", "es", "hi", "in", "it", "ka", "ko", "nl", "pt-rBR", "pt-rPT", "ro", "ru", "th", "tr",
+                "uk", "vi", "zh-rCN", "zh-rTW",
+            )
+    }
+
+    // Size: no dependency block in the APK (only Google Play reads it).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
+
     // No signing key here: the CI signs the release APK with the LibreHU apps key 2026
     // (tools/ci/sign_apps_key_2026.sh, APK Signature Scheme v3). Debug builds use the Android debug key.
 
@@ -57,6 +73,18 @@ android {
 
     lint {
         checkReleaseBuilds = false
+        // A text missing in one of the 20 languages, or left over in one of them, stops the build.
+        error += setOf("MissingTranslation", "ExtraTranslation")
+        disable += setOf("OldTargetApi")
+    }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "2g"
+            it.maxParallelForks = 3
+            it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+        }
     }
 }
 
@@ -81,4 +109,11 @@ dependencies {
     implementation(libs.car.app)
     // QR code scanner (ZXing, Apache 2.0).
     implementation(libs.zxing.embedded)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.test.core)
+    testImplementation(composeBom)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
