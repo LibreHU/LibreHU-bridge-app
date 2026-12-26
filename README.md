@@ -16,15 +16,15 @@ ViPER4Android (chaque effet et chaque paramètre) et CarPlay. Protocole et API :
 
 ## Captures d'écran
 
-| | |
-|---|---|
-| ![Écran principal](docs/screenshots/main.png)<br>Écran principal | ![Écran principal (2)](docs/screenshots/main-2.png)<br>Écran principal (2) |
+| | | | |
+|---|---|---|---|
+| ![Accueil d'un autoradio](docs/screenshots/dashboard.png)<br>Accueil | ![Réglages](docs/screenshots/page.png)<br>Une page de réglages | ![Applis](docs/screenshots/apps.png)<br>Applis | ![Fichiers](docs/screenshots/files.png)<br>Fichiers |
 
-Captures sur l'émulateur Android 9 (1280×720, 160 dpi comme l'autoradio), sans autoradio branché : les valeurs du véhicule et de la MCU sont vides. Refaites-les avec l'action **Screenshots** de [LibreHU-OTA-app](https://github.com/LibreHU/LibreHU-OTA-app/tree/main/screenshots). Galerie : [librehu.github.io/screenshots/bridge.html](https://librehu.github.io/screenshots/bridge.html).
+Rendus de l'appli avec un autoradio fictif (celui des essais, `app/src/test`) : valeurs d'exemple.
 
 ## Télécharger
 
-Dernière version (Android 8 et plus) :
+Dernière version (Android 9 et plus) :
 [LibreHU-Bridge-main.apk](https://github.com/LibreHU/LibreHU-bridge-app/releases/download/latest-main/LibreHU-Bridge-main.apk)
 — aussi en QR code dans l'assistant de premier démarrage de LibreHU Launcher.
 
@@ -96,12 +96,15 @@ Puis Android Auto → Personnaliser le lanceur → cocher LibreHU. Désinstaller
 
 ## Écrans
 
-Interface Material 3 aux couleurs LibreHU (bleu, thème clair / sombre du téléphone), transitions entre écrans.
+Interface **Material 3 Expressive** (composants d'`androidx.compose.material3` 1.5) : thème clair ou sombre du téléphone,
+couleurs du fond d'écran à partir d'Android 12 (bleu LibreHU avant), police Google Sans Flex. Téléphone tourné : barre de
+navigation sur le côté.
 
 - Autoradios associés (oublier), association par QR code ou Bluetooth ; **mises à jour de l'appli** : version
   installée et recherche d'une version plus récente sur GitHub (le `release.txt` de la release de la CI,
   `latest-<branche>` sur Android, `latest-ios` sur iPhone, lu comme un téléchargement : sans la limite de l'API
   GitHub), puis le lien de l'APK (Android) ou de l'ipa (iPhone, à installer avec AltStore ou Sideloadly).
+- Une liaison coupée **revient toute seule** ; pendant ce temps, l'écran le dit et garde ce qui était affiché.
 - Un autoradio, en cinq onglets (barre du bas) :
   - **Accueil** : batterie de la voiture (anneau de charge ou de tension), **GPS** comme sur le launcher (icône et
     couleurs : recherche en jaune, position en vert ; satellites utilisés / visibles sur un anneau, chaque
@@ -119,7 +122,8 @@ Interface Material 3 aux couleurs LibreHU (bleu, thème clair / sombre du télé
   - **Fichiers** : stockage interne, clés USB / cartes SD (tout le système seulement si l'autoradio l'autorise, avec
     un avertissement), dossiers d'abord ; enregistrer un fichier sur le téléphone (sélecteur d'Android), envoyer un
     fichier du téléphone, renommer, supprimer, nouveau dossier ; transferts par blocs de 512 Kio avec progression,
-    annulables ;
+    annulables, repris après une coupure de moins d'une minute, poursuivis si l'on change d'écran ; un nom déjà pris est
+    signalé (**garder les deux** ou **remplacer**), et un envoi interrompu ne laisse rien à moitié sur l'autoradio ;
   - **Outils** : redémarrer (normal, recovery, fastboot, chacun confirmé), **journaux** (LibreHU, logcat complet,
     noyau) écrits sur l'autoradio puis enregistrés sur le téléphone, **réglages Android avancés** (toutes les clés de
     system / secure / global, recherche, modifier, ajouter, supprimer ; les plus courants sont sur la page
@@ -136,7 +140,9 @@ Interface Material 3 aux couleurs LibreHU (bleu, thème clair / sombre du télé
 
 ## Compiler
 
-`./gradlew :app:assembleRelease` (JDK 17+, Android SDK). La CI publie `latest-main` à chaque push ; la CI signe
+`./gradlew :app:assembleRelease` (JDK 17+, Android SDK). Essais : `./gradlew :app:testDebugUnitTest :app:lintDebug` (l'appli
+entière contre un autoradio fictif, `FakeUnit.kt`, qui parle le vrai protocole chiffré ; sans appareil ni émulateur) ; la
+CI les passe avant de publier. La CI publie `latest-<branche>` à chaque push ; la CI signe
 avec la clé des applis LibreHU 2026 (la même pour toutes les applis LibreHU, `tools/ci/sign_apps_key_2026.sh`). Les versions publiées avant étaient signées avec une clé de debug qui
 changeait à chaque build : désinstaller une fois l'appli avant d'installer celle-ci (l'association est à refaire).
 
@@ -179,7 +185,7 @@ Le code de ce dépôt est sous **GNU AGPL v3 ou ultérieure** (`AGPL-3.0-or-late
 https://github.com/LibreHU » et marquer une version modifiée comme telle. Qui distribue une version modifiée, ou la
 fait utiliser à distance, doit en donner le code source complet sous la même licence.
 
-L'appli affiche ces mentions dans l'onglet **Infos** de l'écran d'un autoradio : version, « Basé sur LibreHU », licence et termes additionnels, adresse du code source, contact, projets repris et texte de leurs licences.
+L'appli affiche ces mentions sur la page **Infos** de l'écran d'accueil : version, « Basé sur LibreHU », licence et termes additionnels, adresse du code source, contact, projets repris et texte de leurs licences.
 
 ### Code, ressources et données d'autres projets
 
@@ -192,6 +198,7 @@ Ils gardent leur licence.
 | kotlinx.serialization | bibliothèque | JetBrains | Apache-2.0 |
 | Jetpack Compose, Material 3 et ses icônes, AndroidX (Activity, Core, Lifecycle) | bibliothèques | Google, The Android Open Source Project | Apache-2.0 |
 | Kotlin, kotlinx.coroutines | bibliothèques | JetBrains | Apache-2.0 |
+| [Google Sans Flex](https://github.com/googlefonts/googlesans-flex) (police, réduite à l'axe de graisse) | `app/src/main/res/font/`, licence dans `third_party/` | Google | SIL OFL 1.1 |
 | Enveloppe Gradle | `gradlew`, `gradlew.bat`, `gradle/wrapper/` | Gradle | Apache-2.0 |
 
 L'appli iPhone (`ios/`) n'utilise que les bibliothèques d'Apple (SwiftUI, UIKit, AVFoundation, CryptoKit, Network…).
