@@ -381,6 +381,7 @@ struct ShareSheet: UIViewControllerRepresentable {
 struct ToolsView: View {
     let unit: HeadUnit
     @StateObject private var client = BridgeClient.shared
+    @StateObject private var share = InternetShare.shared
     @State private var reboot: String?
     @State private var busyLog: String?
     @State private var exportFile: TempFile?
@@ -406,6 +407,11 @@ struct ToolsView: View {
                 Section("tools_android") {
                     NavigationLink { AndroidSettingsView() } label: { Label("tools_android_editor", systemImage: "list.bullet.rectangle") }
                 }
+            }
+            if client.info.has("relay") {
+                Section {
+                    Toggle("internet_on", isOn: Binding(get: { share.on }, set: { share.set($0) }))
+                } header: { Text("internet_section") } footer: { Text("internet_hint") }
             }
             Section("tools_about") {
                 LabeledContent("about_unit", value: unit.name)

@@ -147,3 +147,8 @@
 "volume_mute" = "Dempen";
 "volume_up" = "Volume omhoog";
 "scan_no_camera" = "Geen toegang tot de camera. Sta dit toe in Instellingen › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Autoradio bijwerken via deze telefoon";
+"internet_hint" = "Gebruikt door LibreHU Apps als de autoradio geen internet heeft. Verbruikt mobiele data van deze telefoon: ongeveer 100 MB om alle apps bij te werken.";
+"internet_using" = "De autoradio downloadt via deze telefoon";
+"internet_stay" = "%@. Houd deze app open.";

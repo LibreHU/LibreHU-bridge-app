@@ -147,3 +147,8 @@
 "volume_mute" = "Fără sunet";
 "volume_up" = "Volum mai tare";
 "scan_no_camera" = "Fără acces la cameră. Permiteți-l în Configurări › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Actualizează unitatea multimedia prin acest telefon";
+"internet_hint" = "Folosit de LibreHU Apps când unitatea multimedia nu are internet. Consumă datele mobile ale acestui telefon: circa 100 MB pentru a actualiza toate aplicațiile.";
+"internet_using" = "Unitatea multimedia descarcă prin acest telefon";
+"internet_stay" = "%@. Ține această aplicație deschisă.";

@@ -295,7 +295,7 @@ struct ScreenView: View {
         }
         .onDisappear {
             session.stop()
-            UIApplication.shared.isIdleTimerDisabled = false
+            UIApplication.shared.isIdleTimerDisabled = InternetShare.shared.using
         }
         .onChange(of: phase) { p in
             if p == .active { session.start() } else if p == .background { session.stop() }

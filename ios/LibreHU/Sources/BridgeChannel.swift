@@ -132,6 +132,9 @@ final class BridgeChannel {
         seal(plain) { _ in }
     }
 
+    /// A binary frame (the Internet for the updates); `done` when it has left.
+    func sendBinary(_ d: Data, done: @escaping (Error?) -> Void) { seal(Data([0]) + d, done: done) }
+
     private func seal(_ plain: Data, done: @escaping (Error?) -> Void) {
         sendLock.lock()
         defer { sendLock.unlock() }

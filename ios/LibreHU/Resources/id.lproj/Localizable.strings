@@ -147,3 +147,8 @@
 "volume_mute" = "Bisukan";
 "volume_up" = "Volume naik";
 "scan_no_camera" = "Tidak ada akses ke kamera. Izinkan di Pengaturan › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Perbarui head unit lewat ponsel ini";
+"internet_hint" = "Dipakai LibreHU Apps saat head unit tidak punya internet. Memakai data seluler ponsel ini: sekitar 100 MB untuk memperbarui semua aplikasi.";
+"internet_using" = "Head unit mengunduh lewat ponsel ini";
+"internet_stay" = "%@. Biarkan aplikasi ini terbuka.";

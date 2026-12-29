@@ -32,7 +32,7 @@ struct UnitView: View {
         }
         .navigationTitle(unit.name)
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .top) { LinkBanner(unit: unit) }
+        .safeAreaInset(edge: .top) { VStack(spacing: 0) { LinkBanner(unit: unit); InternetBanner() } }
         .task { _ = await client.connect(unit) }
         .onChange(of: phase) { p in
             // iOS cuts the link of an app left in the background: connected again when it is back.
@@ -59,6 +59,21 @@ struct LinkBanner: View {
             }.padding(8).background(.thinMaterial)
         default:
             EmptyView()
+        }
+    }
+}
+
+/// The head unit downloads its updates through this iPhone: how much passed, and what the person has to do.
+struct InternetBanner: View {
+    @StateObject private var share = InternetShare.shared
+
+    var body: some View {
+        if share.using {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("internet_using").font(.subheadline)
+                Text(String(format: String(localized: "internet_stay"), Labels.bytes(Double(share.passed)))).font(.footnote).foregroundStyle(.secondary)
+                ProgressView().progressViewStyle(.linear)
+            }.padding(8).frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial)
         }
     }
 }
@@ -359,6 +374,13 @@ struct PageView: View {
                 items = o.a("items")
                 loaded = true
                 error = nil
+                // The page changes by itself now (a download under way): read again after that many milliseconds.
+                let refresh = o.i("refresh")
+                if refresh > 0 {
+                    try await Task.sleep(nanoseconds: UInt64(max(1_000, refresh)) * 1_000_000)
+                    revision += 1
+                }
+            } catch is CancellationError {
             } catch { self.error = error.shown }
         }
     }
@@ -390,6 +412,10 @@ struct ItemView: View {
             VStack(alignment: .leading) {
                 Text(label).font(.subheadline).foregroundStyle(.secondary)
                 if !item.s("value").isEmpty { Text(item.s("value")).font(.headline).foregroundStyle(.tint) }
+                // Something under way: its share, or below 0 while it is not known.
+                if let p = item.d("progress") {
+                    if p < 0 { ProgressView().progressViewStyle(.linear) } else { ProgressView(value: min(1, p)) }
+                }
             }
         case "switch":
             Toggle(isOn: Binding(get: { item.b("value") }, set: { send("set", item, $0) })) {

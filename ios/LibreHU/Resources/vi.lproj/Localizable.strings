@@ -147,3 +147,8 @@
 "volume_mute" = "Tắt tiếng";
 "volume_up" = "Tăng âm lượng";
 "scan_no_camera" = "Không có quyền truy cập camera. Cho phép trong Cài đặt › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Cập nhật màn hình ô tô qua điện thoại này";
+"internet_hint" = "LibreHU Apps dùng khi màn hình ô tô không có Internet. Tốn dữ liệu di động của điện thoại này: khoảng 100 MB để cập nhật mọi ứng dụng.";
+"internet_using" = "Màn hình ô tô đang tải qua điện thoại này";
+"internet_stay" = "%@. Hãy giữ ứng dụng này mở.";

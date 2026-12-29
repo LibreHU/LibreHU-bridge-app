@@ -147,3 +147,8 @@
 "volume_mute" = "静音";
 "volume_up" = "音量加";
 "scan_no_camera" = "无法访问相机。请在 设置 › LHU Bridge 中允许。";
+"internet_section" = "网络";
+"internet_on" = "通过此手机更新车机";
+"internet_hint" = "车机没有网络时供 LibreHU Apps 使用。会消耗此手机的移动数据：更新全部应用约 100 MB。";
+"internet_using" = "车机正在通过此手机下载";
+"internet_stay" = "%@。请保持此应用打开。";

@@ -147,3 +147,8 @@
 "volume_mute" = "Muto";
 "volume_up" = "Volume su";
 "scan_no_camera" = "Nessun accesso alla fotocamera. Consentilo in Impostazioni › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Aggiorna l'autoradio tramite questo telefono";
+"internet_hint" = "Usato da LibreHU Apps quando l'autoradio non ha Internet. Consuma i dati mobili di questo telefono: circa 100 MB per aggiornare tutte le app.";
+"internet_using" = "L'autoradio scarica tramite questo telefono";
+"internet_stay" = "%@. Tieni aperta questa app.";

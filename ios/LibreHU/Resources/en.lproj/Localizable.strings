@@ -146,3 +146,8 @@
 "volume_mute" = "Mute";
 "volume_up" = "Volume up";
 "scan_no_camera" = "No access to the camera. Allow it in Settings › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Update the head unit through this phone";
+"internet_hint" = "Used by LibreHU Apps when the head unit has no Internet. It uses this phone's mobile data: about 100 MB to update every app.";
+"internet_using" = "The head unit downloads through this phone";
+"internet_stay" = "%@. Keep this app open.";

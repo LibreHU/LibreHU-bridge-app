@@ -147,3 +147,8 @@
 "volume_mute" = "Mudo";
 "volume_up" = "Aumentar volume";
 "scan_no_camera" = "Sem acesso à câmera. Permita em Ajustes › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Atualizar a central multimídia por este telefone";
+"internet_hint" = "Usado pelo LibreHU Apps quando a central multimídia não tem Internet. Consome os dados móveis deste telefone: cerca de 100 MB para atualizar todos os apps.";
+"internet_using" = "A central multimídia está baixando por este telefone";
+"internet_stay" = "%@. Mantenha este app aberto.";

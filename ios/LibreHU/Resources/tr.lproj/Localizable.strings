@@ -147,3 +147,8 @@
 "volume_mute" = "Sessiz";
 "volume_up" = "Sesi aç";
 "scan_no_camera" = "Kameraya erişim yok. Ayarlar › LHU Bridge'den izin verin.";
+"internet_section" = "İnternet";
+"internet_on" = "Multimedya ünitesini bu telefon üzerinden güncelleyin";
+"internet_hint" = "Multimedya ünitesinin interneti yokken LibreHU Apps kullanır. Bu telefonun mobil verisini harcar: tüm uygulamaları güncellemek için yaklaşık 100 MB.";
+"internet_using" = "Multimedya ünitesi bu telefon üzerinden indiriyor";
+"internet_stay" = "%@. Bu uygulamayı açık tutun.";

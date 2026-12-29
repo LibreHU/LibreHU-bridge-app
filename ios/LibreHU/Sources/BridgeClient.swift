@@ -36,6 +36,8 @@ final class BridgeClient: ObservableObject {
     var screenEvent: (([String: Any]) -> Void)?
 
     private var channel: BridgeChannel?
+    /// This iPhone's Internet for the head unit's updates; nil while it is not offered.
+    private var relay: BridgeRelay?
     private var pending: [Int: CheckedContinuation<[String: Any], Error>] = [:]
     private var nextId = 1
     /// The connection asked for last: an older one that ends later changes nothing.
@@ -146,6 +148,7 @@ final class BridgeClient: ObservableObject {
         Task { await readLoop(ch) }
         Task {
             try? await ch.send(["id": 0, "m": "subscribe"])
+            shareInternet(InternetShare.shared.on)
             let hello: Any
             do { hello = try await call("hello") } catch {
                 // Not a word in 15 seconds just after the handshake: a dead link, not a head unit without functions.
@@ -168,12 +171,21 @@ final class BridgeClient: ObservableObject {
         }
     }
 
+    /// Offers this iPhone's Internet to the head unit, or takes it back. A LibreHU-service that does not know it answers
+    /// with an error, which nobody waits for.
+    func shareInternet(_ on: Bool) {
+        guard let ch = channel, on != (relay != nil) else { return }
+        relay?.close()
+        relay = on ? InternetShare.shared.relay(ch) : nil
+        Task { try? await ch.send(["id": 0, "m": "relay.offer", "p": ["on": on]]) }
+    }
+
     private func readLoop(_ ch: BridgeChannel) async {
         do {
             while channel === ch {
                 let f = try await ch.receiveAny()
                 guard case let .json(m) = f else {
-                    if case let .binary(d) = f { screenFrame?(d) }
+                    if case let .binary(d) = f { if BridgeRelay.isRelay(d) { relay?.receive(d) } else { screenFrame?(d) } }
                     continue
                 }
                 if let ev = m["ev"] as? String {
@@ -186,8 +198,23 @@ final class BridgeClient: ObservableObject {
             }
         } catch {
             if channel === ch {
+                let updating = InternetShare.shared.using
                 close()
                 state = .failed(error.shown)
+                if updating, let unit { findAgain(unit) }
+            }
+        }
+    }
+
+    /// The link was cut while the head unit downloaded through this iPhone: LibreHU-service is being replaced by its own
+    /// update. Found again without a touch, so that the downloads go on (the head unit waits 90 seconds for it).
+    private func findAgain(_ u: HeadUnit) {
+        Task {
+            for _ in 0..<12 {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                if case .connecting = state { continue }
+                guard case .failed = state, unit?.fingerprint == u.fingerprint else { return }
+                if await connect(u) { return }
             }
         }
     }
@@ -239,6 +266,8 @@ final class BridgeClient: ObservableObject {
     }
 
     private func close() {
+        relay?.close()
+        relay = nil
         channel?.close()
         channel = nil
         for (_, c) in pending { c.resume(throwing: BridgeError("closed")) }

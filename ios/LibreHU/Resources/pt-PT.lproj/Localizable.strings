@@ -147,3 +147,8 @@
 "volume_mute" = "Silenciar";
 "volume_up" = "Aumentar volume";
 "scan_no_camera" = "Sem acesso à câmara. Permita em Definições › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Atualizar o autorrádio através deste telemóvel";
+"internet_hint" = "Usado pelo LibreHU Apps quando o autorrádio não tem Internet. Consome os dados móveis deste telemóvel: cerca de 100 MB para atualizar todas as aplicações.";
+"internet_using" = "O autorrádio está a transferir através deste telemóvel";
+"internet_stay" = "%@. Mantenha esta aplicação aberta.";

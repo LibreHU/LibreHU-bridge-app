@@ -147,3 +147,8 @@
 "volume_mute" = "Ztlumit";
 "volume_up" = "Zesílit hlasitost";
 "scan_no_camera" = "Bez přístupu ke kameře. Povolte ho v Nastavení › LHU Bridge.";
+"internet_section" = "Internet";
+"internet_on" = "Aktualizovat autorádio přes tento telefon";
+"internet_hint" = "Používá LibreHU Apps, když autorádio nemá internet. Spotřebuje mobilní data telefonu: asi 100 MB na aktualizaci všech aplikací.";
+"internet_using" = "Autorádio stahuje přes tento telefon";
+"internet_stay" = "%@. Nechte tuto aplikaci otevřenou.";
