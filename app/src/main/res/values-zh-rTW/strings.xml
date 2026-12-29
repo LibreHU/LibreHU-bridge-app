@@ -220,4 +220,9 @@
     <string name="volume_down">調低音量</string>
     <string name="volume_mute">靜音</string>
     <string name="volume_up">調高音量</string>
+    <string name="internet_section">網路</string>
+    <string name="internet_on">透過此手機更新車機</string>
+    <string name="internet_hint">車機沒有網路時供 LibreHU Apps 使用。會消耗此手機的行動數據：更新全部應用程式約 100 MB。</string>
+    <string name="internet_using">車機正在透過此手機下載</string>
+    <string name="internet_stay">%1$s。請保持此應用程式開啟。</string>
 </resources>

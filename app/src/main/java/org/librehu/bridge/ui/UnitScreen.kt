@@ -54,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -69,9 +70,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import org.librehu.bridge.R
 import org.librehu.bridge.data.BridgeClient
 import org.librehu.bridge.data.HeadUnit
+import org.librehu.bridge.data.InternetShare
 import org.librehu.bridge.data.LinkState
 import org.librehu.bridge.data.Notices
 import org.librehu.bridge.data.Transfer
@@ -241,7 +244,8 @@ fun LinkStatus(
     val transfers = remember { Transfers.get(context) }
     val transfer by transfers.current.collectAsStateWithLifecycle()
     val failed by Notices.error.collectAsStateWithLifecycle()
-    val shown = !link.connected || failed != null || transfer != null
+    val internet by InternetShare.get(context).using.collectAsStateWithLifecycle()
+    val shown = !link.connected || failed != null || transfer != null || internet
     Column(Modifier.fillMaxWidth().padding(start = PAGE, end = PAGE, top = if (shown) 8.dp else 0.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
         val m = Modifier.widthIn(max = READING)
         val s = link.state
@@ -256,8 +260,32 @@ fun LinkStatus(
         }
         failed?.let { StatusCard(it.explain(context), Tone.ERROR, m, onClose = Notices::clear) }
         transfer?.let { TransferPanel(it, transfers::cancel) }
+        if (internet) InternetPanel()
     }
 }
+
+/** The head unit downloads its updates through this phone: how much passed, and what the person has to do. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun InternetPanel() =
+    Panel(Modifier.widthIn(max = READING).keepScreenOn()) {
+        val context = LocalContext.current
+        val passed by produceState(0L) {
+            while (true) {
+                value = InternetShare.get(context).passed
+                delay(500)
+            }
+        }
+        Column {
+            Text(stringResource(R.string.internet_using), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(R.string.internet_stay, Labels.bytes(context, passed)),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+    }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

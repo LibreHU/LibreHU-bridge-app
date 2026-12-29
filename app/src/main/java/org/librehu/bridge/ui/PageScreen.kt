@@ -1,7 +1,9 @@
 package org.librehu.bridge.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -12,9 +14,11 @@ import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.WavyProgressIndicatorDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +36,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,6 +51,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
 import org.librehu.bridge.R
 import org.librehu.bridge.data.BridgeClient
@@ -96,6 +105,18 @@ fun PageScreen(
                             attempt { link.data.loadPage(client, pageId) }
                         }
                 }
+        }
+    }
+    val refresh by link.data.refresh.collectAsStateWithLifecycle()
+    val every = refresh[pageId]
+    val life = LocalLifecycleOwner.current
+    LaunchedEffect(every, link.connected) {
+        if (every == null || !link.connected) return@LaunchedEffect
+        life.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(every)
+                attempt { link.data.loadPage(client, pageId) }
+            }
         }
     }
     val groups = remember(items) { groups(items.orEmpty()) }
@@ -205,8 +226,29 @@ private fun Setting(
             }
         else -> {
             val text = value?.contentOrNull.orEmpty()
-            if (text.isEmpty()) ControlLine(index, count) { LongText(label) } else Line(label, index, count, text = text)
+            val bar = (item["progress"] as? JsonPrimitive)?.floatOrNull
+            if (bar != null) {
+                ControlLine(index, count, label) {
+                    if (text.isNotEmpty()) LongText(text)
+                    ProgressBar(bar, Modifier.fillMaxWidth().padding(top = if (text.isEmpty()) 8.dp else 4.dp))
+                }
+            } else if (text.isEmpty()) ControlLine(index, count) { LongText(label) } else Line(label, index, count, text = text)
         }
+    }
+}
+
+/** How far something under way is: 0 to 1, below 0 while the share is not known. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ProgressBar(
+    share: Float,
+    modifier: Modifier,
+) {
+    if (share < 0) {
+        LinearWavyProgressIndicator(modifier)
+    } else {
+        val shown by animateFloatAsState(share.coerceIn(0f, 1f), WavyProgressIndicatorDefaults.ProgressAnimationSpec, label = "progress")
+        LinearWavyProgressIndicator({ shown }, modifier)
     }
 }
 

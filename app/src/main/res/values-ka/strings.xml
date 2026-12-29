@@ -220,4 +220,9 @@
     <string name="volume_down">ხმის დაწევა</string>
     <string name="volume_mute">დადუმება</string>
     <string name="volume_up">ხმის აწევა</string>
+    <string name="internet_section">ინტერნეტი</string>
+    <string name="internet_on">მაგნიტოლის განახლება ამ ტელეფონით</string>
+    <string name="internet_hint">იყენებს LibreHU Apps, როცა მაგნიტოლას ინტერნეტი არ აქვს. ხარჯავს ამ ტელეფონის მობილურ ინტერნეტს: დაახლოებით 100 მბ ყველა აპის განახლებაზე.</string>
+    <string name="internet_using">მაგნიტოლა იწერს ამ ტელეფონით</string>
+    <string name="internet_stay">%1$s. დატოვეთ ეს აპი გახსნილი.</string>
 </resources>

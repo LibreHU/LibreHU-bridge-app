@@ -52,6 +52,27 @@ class SettingsTest : AppTest() {
         assertEquals("test", done)
     }
 
+    @Test fun page_followsAnUpdateWhileItRuns() {
+        val u = unit("Demo")
+        var reads = 0
+        u.answers["page"] = {
+            reads++
+            Json.parseToJsonElement(
+                if (reads < 4) {
+                    """{"refresh":1500,"items":[{"type":"info","id":"v","label":"LibreHU FM","value":"Downloading $reads","progress":0.$reads}]}"""
+                } else {
+                    """{"items":[{"type":"info","id":"v","label":"LibreHU FM","value":"Up to date"}]}"""
+                },
+            )
+        }
+        start(); tap("Demo"); tap("Settings"); tap("Son")
+        until("first") { shows("Downloading") }
+        until("each step, then the end", 12_000) { rule.mainClock.advanceTimeBy(500); shows("Up to date") }
+        val last = reads
+        repeat(8) { rule.mainClock.advanceTimeBy(1_000); settle(60) }
+        assertEquals("read again although nothing moves any more", last, reads)
+    }
+
     @Test fun search_saysWhenAPageCouldNotBeRead() {
         val u = unit("Demo")
         u.answers["page"] = { p -> if ((p["id"] as JsonPrimitive).content.contains("audio")) throw Refused("busy") else Json.parseToJsonElement("""{"items":[{"type":"switch","id":"x","label":"Other","value":true}]}""") }

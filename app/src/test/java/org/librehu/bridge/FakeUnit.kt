@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 import org.librehu.bridge.data.HeadUnit
 import org.librehu.bridge.protocol.BridgeChannel
 import org.librehu.bridge.protocol.BridgeCrypto
+import org.librehu.bridge.protocol.BridgeRelay
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -46,6 +47,9 @@ class FakeUnit(val name: String, private val authDelayMs: Long = 0) : AutoClosea
     private val sockets = CopyOnWriteArrayList<Socket>()
     val channels = CopyOnWriteArrayList<BridgeChannel>()
 
+    /** The head unit's end of the phone's Internet, one per link. */
+    val relays = CopyOnWriteArrayList<BridgeRelay>()
+
     /** `method` or `method:param` in the order received. */
     val calls = CopyOnWriteArrayList<Pair<String, JsonObject>>()
     val answers = HashMap<String, (JsonObject) -> JsonElement?>()
@@ -57,6 +61,7 @@ class FakeUnit(val name: String, private val authDelayMs: Long = 0) : AutoClosea
     init {
         answers["subscribe"] = { JsonPrimitive(true) }
         answers["gps.watch"] = { JsonPrimitive(true) }
+        answers["relay.offer"] = { JsonPrimitive(true) }
         thread("accept") {
             while (true) {
                 val s = server.accept()
@@ -75,8 +80,14 @@ class FakeUnit(val name: String, private val authDelayMs: Long = 0) : AutoClosea
         if (authDelayMs > 0) Thread.sleep(authDelayMs)
         ch.send(buildJsonObject { put("ok", true); put("unit", name); put("id", "phone1"); put("credential", BridgeCrypto.b64(ByteArray(32) { 7 })) })
         channels += ch
+        val relay = BridgeRelay(ch::sendBinary).also { relays += it }
         while (true) {
-            val r = ch.receive()
+            val f = ch.receiveAny()
+            if (f is ByteArray) {
+                relay.receive(f)
+                continue
+            }
+            val r = f as JsonObject
             val m = (r["m"] as JsonPrimitive).content
             val p = r["p"] as? JsonObject ?: JsonObject(emptyMap())
             calls += m to p
@@ -165,7 +176,7 @@ object Sample {
     }
 
     fun hello(name: String, root: Boolean = true) =
-        j("""{"unit":"$name","api":14,"bridge":2,"features":["apps","reboot","system","gps","files","logs","settings","screen"],"root":$root,"rootFiles":false}""")
+        j("""{"unit":"$name","api":14,"bridge":2,"features":["apps","reboot","system","gps","files","logs","settings","screen","relay"],"root":$root,"rootFiles":false}""")
 
     val values =
         j(
@@ -192,6 +203,16 @@ object Sample {
             {"type":"choice","id":"source","label":"Source au démarrage","value":"last","options":[{"v":"last","l":"Dernière"},{"v":"fm","l":"Radio FM"},{"v":"bt","l":"Bluetooth"},{"v":"aux","l":"AUX"},{"v":"usb","l":"USB"},{"v":"aa","l":"Android Auto"},{"v":"none","l":"Aucune"}]},
             {"type":"section","id":"s2","label":"Égaliseur"},{"type":"slider","id":"bu_peq_f0","label":"Bande 1 · Fréquence","min":20,"max":20000,"value":120,"display":"120 Hz"},
             {"type":"text","id":"nm","label":"Nom du préréglage","value":"Demo"},{"type":"button","id":"reset","label":"Remettre à zéro","confirm":true,"hint":"Tous les réglages du son reviennent à leur valeur d'origine."}]}""",
+        )
+
+    /** The page of LibreHU Apps while it downloads through the phone. */
+    val updates =
+        j(
+            """{"refresh":1500,"items":[{"type":"info","id":"state","label":"Vérification… · Internet du téléphone (Demo)","value":"","progress":-1},
+            {"type":"button","id":"check","label":"Vérifier maintenant"},
+            {"type":"info","id":"v_1","label":"LibreHU-service","value":"Téléchargement… 6,2 / 14,8 Mo · 1,1 Mo/s · 8 s","progress":0.42},
+            {"type":"info","id":"v_2","label":"LibreHU Launcher","value":"En attente…","progress":0},
+            {"type":"info","id":"v_3","label":"LibreHU FM","value":"2.4.0-main-beta"}]}""",
         )
 
     val apps by lazy {

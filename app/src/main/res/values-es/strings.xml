@@ -220,4 +220,9 @@
     <string name="volume_down">Bajar volumen</string>
     <string name="volume_mute">Silencio</string>
     <string name="volume_up">Subir volumen</string>
+    <string name="internet_section">Internet</string>
+    <string name="internet_on">Actualizar el autorradio a través de este teléfono</string>
+    <string name="internet_hint">Lo usa LibreHU Apps cuando el autorradio no tiene Internet. Gasta los datos móviles de este teléfono: unos 100 MB para actualizar todas las aplicaciones.</string>
+    <string name="internet_using">El autorradio descarga a través de este teléfono</string>
+    <string name="internet_stay">%1$s. Deja esta aplicación abierta.</string>
 </resources>

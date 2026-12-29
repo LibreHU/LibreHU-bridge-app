@@ -220,4 +220,9 @@
     <string name="volume_down">Ztišit hlasitost</string>
     <string name="volume_mute">Ztlumit</string>
     <string name="volume_up">Zesílit hlasitost</string>
+    <string name="internet_section">Internet</string>
+    <string name="internet_on">Aktualizovat autorádio přes tento telefon</string>
+    <string name="internet_hint">Používá LibreHU Apps, když autorádio nemá internet. Spotřebuje mobilní data telefonu: asi 100 MB na aktualizaci všech aplikací.</string>
+    <string name="internet_using">Autorádio stahuje přes tento telefon</string>
+    <string name="internet_stay">%1$s. Nechte tuto aplikaci otevřenou.</string>
 </resources>

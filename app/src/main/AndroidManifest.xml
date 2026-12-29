@@ -4,6 +4,8 @@
     <!-- Wi-Fi link to the head unit (LibreHU-service bridge, TCP 47800); the router's address, which is the head unit on its hotspot. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Internet for the head unit's updates (data/InternetShare): mobile data while the phone is on the head unit's Wi-Fi. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <!-- Bluetooth link (RFCOMM) and pairing with a head unit already paired in Bluetooth. -->
     <uses-permission
         android:name="android.permission.BLUETOOTH"

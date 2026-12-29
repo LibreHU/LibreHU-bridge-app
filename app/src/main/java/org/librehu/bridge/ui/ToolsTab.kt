@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import org.librehu.bridge.R
 import org.librehu.bridge.data.BridgeClient
+import org.librehu.bridge.data.InternetShare
 import org.librehu.bridge.data.Notices
 import org.librehu.bridge.data.Remote
 import org.librehu.bridge.data.Transfers
@@ -65,6 +66,8 @@ fun ToolsTab(
     val transfers = remember { Transfers.get(context) }
     val transfer by transfers.current.collectAsStateWithLifecycle()
     val writing by transfers.writing.collectAsStateWithLifecycle()
+    val share = remember { InternetShare.get(context) }
+    val internet by share.on.collectAsStateWithLifecycle()
     val log by transfers.log.collectAsStateWithLifecycle()
     var restart by rememberSaveable { mutableStateOf<Restart?>(null) }
     val info = link.info
@@ -114,6 +117,10 @@ fun ToolsTab(
             item(key = "editor") {
                 Line(stringResource(R.string.tools_android_editor), 0, 1, text = stringResource(R.string.tools_android_editor_hint), icon = Icons.Default.Memory, enabled = root, trailing = { Arrow() }, onClick = openEditor)
             }
+        }
+        if (info?.has("relay") == true) {
+            item(key = "internet") { SectionTitle(stringResource(R.string.internet_section)) }
+            item(key = "internet/on") { SwitchLine(stringResource(R.string.internet_on), internet, 0, 1, stringResource(R.string.internet_hint)) { share.set(it) } }
         }
         item(key = "about") { SectionTitle(stringResource(R.string.tools_about)) }
         items(about.size, key = { "a/$it" }) { i -> Line(about[i].first, i, about.size, text = about[i].second) }

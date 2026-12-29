@@ -220,4 +220,9 @@
     <string name="volume_down">आवाज़ घटाएँ</string>
     <string name="volume_mute">म्यूट</string>
     <string name="volume_up">आवाज़ बढ़ाएँ</string>
+    <string name="internet_section">इंटरनेट</string>
+    <string name="internet_on">इस फ़ोन से हेड यूनिट अपडेट करें</string>
+    <string name="internet_hint">हेड यूनिट में इंटरनेट न होने पर LibreHU Apps इसका उपयोग करता है। यह इस फ़ोन का मोबाइल डेटा खर्च करता है: सभी ऐप अपडेट करने में लगभग 100 MB।</string>
+    <string name="internet_using">हेड यूनिट इस फ़ोन से डाउनलोड कर रहा है</string>
+    <string name="internet_stay">%1$s। यह ऐप खुला रखें।</string>
 </resources>

@@ -42,6 +42,7 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 import org.librehu.bridge.protocol.BridgeChannel
 import org.librehu.bridge.protocol.BridgeCrypto
+import org.librehu.bridge.protocol.BridgeRelay
 import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
@@ -87,6 +88,7 @@ class BridgeClient private constructor(
 ) {
     private val app = context.applicationContext
     private val units = Units.get(app)
+    private val share = InternetShare.get(app)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _state = MutableStateFlow<LinkState>(LinkState.Idle)
     val state: StateFlow<LinkState> = _state.asStateFlow()
@@ -170,6 +172,10 @@ class BridgeClient private constructor(
         var heardAt = SystemClock.elapsedRealtime()
         var watchdog: Job? = null
 
+        /** This phone's Internet for the head unit's updates; null while it is not offered. */
+        @Volatile
+        var relay: BridgeRelay? = null
+
         fun silentMs() = SystemClock.elapsedRealtime() - heardAt
 
         fun end(cause: LinkException) {
@@ -177,6 +183,7 @@ class BridgeClient private constructor(
             watchdog?.cancel()
             pending.values.forEach { it.completeExceptionally(cause) }
             pending.clear()
+            relay?.close()
         }
     }
 
@@ -570,6 +577,38 @@ class BridgeClient private constructor(
                 )
             }
         }
+        if (share.on.value) offer(l, true)
+    }
+
+    /** Offers this phone's Internet to the head unit in use, or takes it back ([InternetShare]). */
+    fun shareInternet(on: Boolean) {
+        link?.let { offer(it, on) }
+    }
+
+    /** A LibreHU-service that does not know it answers with an error, which nobody waits for. */
+    @Synchronized
+    private fun offer(
+        l: Link,
+        on: Boolean,
+    ) {
+        if (on == (l.relay != null)) return
+        if (on) {
+            l.relay = share.relay(l.channel::sendBinary, ::hold)
+        } else {
+            l.relay?.close()
+            l.relay = null
+        }
+        poster.execute {
+            runCatching {
+                l.channel.send(
+                    buildJsonObject {
+                        put("id", 0)
+                        put("m", "relay.offer")
+                        put("p", buildJsonObject { put("on", on) })
+                    },
+                )
+            }
+        }
     }
 
     /** The head unit sends its values every second: silent, it is asked once, then the link is taken as lost. */
@@ -589,7 +628,7 @@ class BridgeClient private constructor(
                 val f = l.channel.receiveAny()
                 l.heardAt = SystemClock.elapsedRealtime()
                 if (f is ByteArray) {
-                    screenSink?.frame(f)
+                    if (BridgeRelay.isRelay(f)) l.relay?.receive(f) else screenSink?.frame(f)
                     continue
                 }
                 val m = f as JsonObject

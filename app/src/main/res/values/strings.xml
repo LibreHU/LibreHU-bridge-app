@@ -219,4 +219,9 @@
     <string name="volume_down">Volume down</string>
     <string name="volume_mute">Mute</string>
     <string name="volume_up">Volume up</string>
+    <string name="internet_section">Internet</string>
+    <string name="internet_on">Update the head unit through this phone</string>
+    <string name="internet_hint">Used by LibreHU Apps when the head unit has no Internet. It uses this phone\'s mobile data: about 100 MB to update every app.</string>
+    <string name="internet_using">The head unit downloads through this phone</string>
+    <string name="internet_stay">%1$s. Keep this app open.</string>
 </resources>

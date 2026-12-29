@@ -220,4 +220,9 @@
     <string name="volume_down">Giảm âm lượng</string>
     <string name="volume_mute">Tắt tiếng</string>
     <string name="volume_up">Tăng âm lượng</string>
+    <string name="internet_section">Internet</string>
+    <string name="internet_on">Cập nhật màn hình ô tô qua điện thoại này</string>
+    <string name="internet_hint">LibreHU Apps dùng khi màn hình ô tô không có Internet. Tốn dữ liệu di động của điện thoại này: khoảng 100 MB để cập nhật mọi ứng dụng.</string>
+    <string name="internet_using">Màn hình ô tô đang tải qua điện thoại này</string>
+    <string name="internet_stay">%1$s. Hãy giữ ứng dụng này mở.</string>
 </resources>

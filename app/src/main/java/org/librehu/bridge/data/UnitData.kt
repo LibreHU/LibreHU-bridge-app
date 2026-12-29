@@ -18,6 +18,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import org.librehu.bridge.data.Remote.bool
+import org.librehu.bridge.data.Remote.long
 import org.librehu.bridge.data.Remote.obj
 import org.librehu.bridge.data.Remote.objects
 import org.librehu.bridge.data.Remote.str
@@ -68,6 +69,10 @@ class UnitData private constructor() {
     private val _items = MutableStateFlow<Map<String, List<JsonObject>>>(emptyMap())
     val items: StateFlow<Map<String, List<JsonObject>>> = _items.asStateFlow()
 
+    /** Pages that change by themselves now (a download under way): how often to read them again, in milliseconds. */
+    private val _refresh = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val refresh: StateFlow<Map<String, Long>> = _refresh.asStateFlow()
+
     /** Pages the head unit could not give at the last try. */
     private val _unread = MutableStateFlow<Set<String>>(emptySet())
     val unread: StateFlow<Set<String>> = _unread.asStateFlow()
@@ -88,8 +93,11 @@ class UnitData private constructor() {
         c: BridgeClient,
         id: String,
     ): List<JsonObject> {
-        val items = (c.call("page", buildJsonObject { put("id", id) }, 30_000).obj()["items"] ?: throw LinkException(LinkError.APP_SILENT, "no items")).objects()
+        val page = c.call("page", buildJsonObject { put("id", id) }, 30_000).obj()
+        val items = (page["items"] ?: throw LinkException(LinkError.APP_SILENT, "no items")).objects()
+        val every = page.long("refresh")
         _items.update { it + (id to items) }
+        _refresh.update { if (every > 0) it + (id to every.coerceAtLeast(MIN_REFRESH_MS)) else it - id }
         _unread.update { it - id }
         return items
     }
@@ -133,6 +141,7 @@ class UnitData private constructor() {
 
     companion object {
         private const val PARALLEL = 4
+        private const val MIN_REFRESH_MS = 1_000L
         private val all = ConcurrentHashMap<String, UnitData>()
 
         fun of(fingerprint: String): UnitData = all.getOrPut(fingerprint) { UnitData() }

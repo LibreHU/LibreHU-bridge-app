@@ -219,4 +219,9 @@
     <string name="volume_down">Volume −</string>
     <string name="volume_mute">Muet</string>
     <string name="volume_up">Volume +</string>
+    <string name="internet_section">Internet</string>
+    <string name="internet_on">Mettre à jour l\'autoradio par ce téléphone</string>
+    <string name="internet_hint">Utilisé par LibreHU Apps quand l\'autoradio n\'a pas Internet. Consomme les données mobiles de ce téléphone : environ 100 Mo pour mettre à jour toutes les applis.</string>
+    <string name="internet_using">L\'autoradio télécharge par ce téléphone</string>
+    <string name="internet_stay">%1$s. Gardez cette appli ouverte.</string>
 </resources>

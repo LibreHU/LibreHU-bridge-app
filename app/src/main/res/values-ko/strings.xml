@@ -220,4 +220,9 @@
     <string name="volume_down">볼륨 낮추기</string>
     <string name="volume_mute">음소거</string>
     <string name="volume_up">볼륨 높이기</string>
+    <string name="internet_section">인터넷</string>
+    <string name="internet_on">이 휴대전화로 헤드 유닛 업데이트</string>
+    <string name="internet_hint">헤드 유닛에 인터넷이 없을 때 LibreHU Apps가 사용합니다. 이 휴대전화의 모바일 데이터를 씁니다. 모든 앱을 업데이트하면 약 100MB입니다.</string>
+    <string name="internet_using">헤드 유닛이 이 휴대전화로 다운로드 중</string>
+    <string name="internet_stay">%1$s. 이 앱을 열어 두세요.</string>
 </resources>

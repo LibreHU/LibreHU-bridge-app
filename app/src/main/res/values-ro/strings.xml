@@ -220,4 +220,9 @@
     <string name="volume_down">Volum mai încet</string>
     <string name="volume_mute">Fără sunet</string>
     <string name="volume_up">Volum mai tare</string>
+    <string name="internet_section">Internet</string>
+    <string name="internet_on">Actualizează unitatea multimedia prin acest telefon</string>
+    <string name="internet_hint">Folosit de LibreHU Apps când unitatea multimedia nu are internet. Consumă datele mobile ale acestui telefon: circa 100 MB pentru a actualiza toate aplicațiile.</string>
+    <string name="internet_using">Unitatea multimedia descarcă prin acest telefon</string>
+    <string name="internet_stay">%1$s. Ține această aplicație deschisă.</string>
 </resources>

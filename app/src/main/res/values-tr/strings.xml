@@ -220,4 +220,9 @@
     <string name="volume_down">Sesi kıs</string>
     <string name="volume_mute">Sessiz</string>
     <string name="volume_up">Sesi aç</string>
+    <string name="internet_section">İnternet</string>
+    <string name="internet_on">Multimedya ünitesini bu telefon üzerinden güncelleyin</string>
+    <string name="internet_hint">Multimedya ünitesinin interneti yokken LibreHU Apps kullanır. Bu telefonun mobil verisini harcar: tüm uygulamaları güncellemek için yaklaşık 100 MB.</string>
+    <string name="internet_using">Multimedya ünitesi bu telefon üzerinden indiriyor</string>
+    <string name="internet_stay">%1$s. Bu uygulamayı açık tutun.</string>
 </resources>

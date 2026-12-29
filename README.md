@@ -127,7 +127,7 @@ navigation sur le côté.
   - **Outils** : redémarrer (normal, recovery, fastboot, chacun confirmé), **journaux** (LibreHU, logcat complet,
     noyau) écrits sur l'autoradio puis enregistrés sur le téléphone, **réglages Android avancés** (toutes les clés de
     system / secure / global, recherche, modifier, ajouter, supprimer ; les plus courants sont sur la page
-    Autoradio), à propos (empreinte, API, root).
+    Autoradio), **Internet pour les mises à jour** (interrupteur, plus bas), à propos (empreinte, API, root).
   Un LibreHU-service plus ancien (bridge niveau 1) n'a que les deux premiers onglets, avec un message.
 - Une page : interrupteurs, curseurs (valeur écrite comme sur l'autoradio : « +4 dB », « 2.5 s »), choix, champs
   texte, boutons (avec confirmation), informations, envoyés tout de suite ; la page est relue après chaque
@@ -135,6 +135,14 @@ navigation sur le côté.
   véhicule, recul, vidéo, OBD, Bluetooth, Android Auto avec tous les réglages d'Open Headunit, CarPlay, écran,
   lumières, système, GPS, Tweaks), voir
   [docs/bridge.md](https://github.com/LibreHU/LibreHU-service/blob/main/docs/bridge.md).
+- **Mettre à jour l'autoradio par ce téléphone** (bêta ; LibreHU-service et LibreHU Apps récents) : sans Internet sur
+  l'autoradio, LibreHU Apps vérifie et télécharge par le téléphone, en Wi-Fi ou en Bluetooth (iPhone : Wi-Fi seulement), sans
+  partage de connexion.
+  Ouvrir Réglages → LibreHU Apps, puis Vérifier et Tout mettre à jour ; la page suit chaque téléchargement. Le téléphone ne
+  joint que les serveurs des mises à jour (GitHub et le site de LibreHU, `protocol/BridgeRelay.kt`) et ne peut ni lire ni
+  changer ce qui passe (HTTPS entre l'autoradio et GitHub). Sur le Wi-Fi de l'autoradio, qui n'a pas Internet, il prend ses
+  **données mobiles** (environ 100 Mo pour toutes les applis) ; l'interrupteur des Outils l'arrête. Garder l'appli ouverte
+  pendant le téléchargement : l'écran reste allumé.
 - Android Auto : réglages rapides des pages utiles en roulant (Autoradio, Audio, Écran, Lumières) et des applis
   LibreHU.
 

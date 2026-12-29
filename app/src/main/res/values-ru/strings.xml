@@ -220,4 +220,9 @@
     <string name="volume_down">Громкость −</string>
     <string name="volume_mute">Без звука</string>
     <string name="volume_up">Громкость +</string>
+    <string name="internet_section">Интернет</string>
+    <string name="internet_on">Обновлять магнитолу через этот телефон</string>
+    <string name="internet_hint">Нужно LibreHU Apps, когда у магнитолы нет интернета. Расходует мобильный трафик этого телефона: около 100 МБ на обновление всех приложений.</string>
+    <string name="internet_using">Магнитола загружает через этот телефон</string>
+    <string name="internet_stay">%1$s. Не закрывайте это приложение.</string>
 </resources>
