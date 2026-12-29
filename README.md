@@ -48,7 +48,7 @@ la CI publie un **.ipa non signé** à installer soi-même :
   CarPlay pour l'instant : une appli CarPlay demande une autorisation (*entitlement*) accordée par Apple à un compte
   développeur payant, impossible avec un ipa installé à la main.
 - iOS demande l'accès à la **caméra** (QR code) et au **réseau local** (joindre l'autoradio) : accepter les deux.
-- Compiler : `cd ios && xcodegen generate && xcodebuild -project LibreHU.xcodeproj -scheme LibreHU -sdk iphoneos
+- Compiler : `cd ios && xcodegen generate && xcodebuild -project LibreHU.xcodeproj -scheme LibreHU -destination 'generic/platform=iOS'
   CODE_SIGNING_ALLOWED=NO build`
   (Xcode 16, [XcodeGen](https://github.com/yonaskolb/XcodeGen)) ; la CI (`.github/workflows/ios.yml`) fait la même
   chose sur macOS et publie `latest-ios`.
