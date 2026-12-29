@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import os
 
 /// TCP to the head unit (Network.framework), with async reads of exactly `n` bytes.
 final class TcpStream: ByteStream {
@@ -73,14 +74,14 @@ final class TcpStream: ByteStream {
 }
 
 /// Runs a block once, whatever thread asks first.
-final class Once {
-    private let lock = NSLock()
-    private var done = false
+final class Once: Sendable {
+    private let done = OSAllocatedUnfairLock(initialState: false)
     func run(_ block: () -> Void) {
-        lock.lock()
-        if done { lock.unlock(); return }
-        done = true
-        lock.unlock()
-        block()
+        let first = done.withLock { ran in
+            defer { ran = true }
+            return !ran
+        }
+        // Outside the lock: the block may call back into this object.
+        if first { block() }
     }
 }
